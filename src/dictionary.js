@@ -5486,6 +5486,7 @@ const dictionary = {
     "Font size": "字号",
     "Appears larger on mobile": "在移动端显示更大",
     "Your plan": "你的方案",
+    "Settings for conversations outside of projects.": "对话(项目外)的设置。",
 };
 
 const coreWords = {
