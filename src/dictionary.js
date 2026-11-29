@@ -5480,6 +5480,12 @@ const dictionary = {
     "Invalid date": "日期无效",
     "Reveal in Finder": "在 Finder 中显示",
     "Something went wrong!": "出错了!",
+    "Enable AI credit overages": "启用 AI 额度透支",
+    "Configure the agent's visual theme and display preferences.": "配置智能体的视觉主题与显示偏好。",
+    "Conversation steps": "对话步骤",
+    "Font size": "字号",
+    "Appears larger on mobile": "在移动端显示更大",
+    "Your plan": "你的方案",
 };
 
 const coreWords = {
