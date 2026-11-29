@@ -1706,7 +1706,7 @@ const dictionary = {
     "Asks for review": "询问审查",
     "Ask for review": "询问审查",
     "asks-for-review": "询问审查",
-    "Turbo": "完全放权",
+    "Turbo": "完全访问",
     "Turbo mode": "Turbo 模式",
     "Learn more about Turbo mode": "了解 Turbo 模式的更多信息",
     "Every command requires approval.": "每条命令都需要审批。",
