@@ -94,13 +94,13 @@ const CASES = [
   ["Solarized Dark", "Solarized Dark（Solarized 深色）"],
   ["One Light", "One Light（One 浅色）"],
   ["Solarized Light", "Solarized Light（Solarized 浅色）"],
-  ["One Dark Pro", "One Dark Pro（One 深色 Pro）"],
+  ["One Dark Pro", "One Dark Pro（One 深色专业版）"],
   ["Catppuccin", "Catppuccin（猫布奇诺）"],
-  ["Everforest", "Everforest（森屿青）"],
-  ["Gruvbox Material", "Gruvbox Material（复古暖棕）"],
+  ["Everforest", "Everforest（常青森林）"],
+  ["Gruvbox Material", "Gruvbox Material（复古质感版）"],
   ["Dracula", "Dracula（德古拉）"],
-  ["Monokai", "Monokai（暗黑高彩）"],
-  ["Tokyo Night", "霓虹夜幕（深靛蓝）"],
+  ["Monokai", "Monokai（莫诺凯）"],
+  ["Tokyo Night", "Tokyo Night（东京之夜）"],
   ["Vesper", "Vesper（暮星）"]
 ];
 
