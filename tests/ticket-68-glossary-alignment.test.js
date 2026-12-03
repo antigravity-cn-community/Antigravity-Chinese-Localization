@@ -96,7 +96,7 @@ check(
 
 // 5. Issue #116 既定口径防回退守卫：Worktree -> 工作树、Turn -> 轮次、Script Jail -> 脚本安全沙箱、Monokai、省略号对齐
 check('Script Jail 保持脚本安全沙箱', translateString('Script Jail'), '脚本安全沙箱');
-check('Monokai 纠偏为暗黑高彩', translateString('Monokai'), 'Monokai（暗黑高彩）');
+check('Monokai 统一为音译名「莫诺凯」', translateString('Monokai'), 'Monokai（莫诺凯）');
 check('Worktree Name 统一为工作树名称', translateString('Worktree Name'), '工作树名称');
 check('Work in a New Worktree 统一为工作树', translateString('Work in a New Worktree'), '在新建工作树中工作');
 check('Turn 3 of 8 统一为轮次', translateString('Turn 3 of 8'), '第 3 / 8 轮次');
