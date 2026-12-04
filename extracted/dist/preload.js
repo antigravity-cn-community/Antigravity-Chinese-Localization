@@ -236,6 +236,12 @@ const electronNativeAPI = {
     },
     allowWebviewCertificate: (webContentsId, url) => electron_1.ipcRenderer.invoke('webview:allow-certificate', webContentsId, url),
     clearWebviewSiteData: (webContentsId, origin) => electron_1.ipcRenderer.invoke('webview:clear-site-data', webContentsId, origin),
+    listChromeProfiles: () => electron_1.ipcRenderer.invoke('list-chrome-profiles'),
+    listChromeCookieSites: (profileId) => electron_1.ipcRenderer.invoke('list-chrome-cookie-sites', profileId),
+    importChromeCookiesForSite: (partition, profileId, site) => electron_1.ipcRenderer.invoke('import-chrome-cookies-for-site', partition, profileId, site),
+    listWebviewCookieSites: (partition) => electron_1.ipcRenderer.invoke('webview:list-cookie-sites', partition),
+    clearWebviewCookiesForSite: (partition, site) => electron_1.ipcRenderer.invoke('webview:clear-cookies-for-site', partition, site),
+    clearAllWebviewData: (partition) => electron_1.ipcRenderer.invoke('webview:clear-all-data', partition),
     onWebviewOpenNewTab: (callback) => {
         const handler = (_event, url, webContentsId) => {
             callback(url, webContentsId);
@@ -440,10 +446,42 @@ function createRemoteSshRemoteAPI() {
         },
     };
 }
+const STOP_ALL_SOURCES = ['tray', 'shortcut', 'viewer', 'pane'];
+function stopAllEventOf(v) {
+    if (!v || typeof v !== 'object') {
+        return undefined;
+    }
+    const o = v;
+    const n = o['stoppedAgents'];
+    const src = STOP_ALL_SOURCES.find((s) => s === o['source']);
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || !src) {
+        return undefined;
+    }
+    return { stoppedAgents: n, source: src };
+}
 function actorIdsOf(v) {
     return Array.isArray(v)
         ? v.filter((x) => typeof x === 'string').slice(0, 32)
         : [];
+}
+function activeAgentScopesOf(v) {
+    if (!Array.isArray(v)) {
+        return [];
+    }
+    const out = [];
+    for (const item of v) {
+        if (out.length >= 32) {
+            break;
+        }
+        if (!item || typeof item !== 'object') {
+            continue;
+        }
+        const { actorId, rootConversationId } = item;
+        if (typeof actorId === 'string' && typeof rootConversationId === 'string') {
+            out.push({ actorId, rootConversationId });
+        }
+    }
+    return out;
 }
 function permissionsOf(v) {
     const o = (v && typeof v === 'object' ? v : {});
@@ -451,6 +489,10 @@ function permissionsOf(v) {
         accessibility: o['accessibility'] === true,
         screenRecording: o['screenRecording'] === true,
         screenRecordingNeedsRelaunch: o['screenRecordingNeedsRelaunch'] === true,
+        // One of the two known names; anything else reads as the old one.
+        accessibilityPaneName: o['accessibilityPaneName'] === 'Device Control and Data Access'
+            ? 'Device Control and Data Access'
+            : 'Accessibility',
     };
 }
 const PANE_REGISTRATIONS = [
@@ -468,6 +510,153 @@ function openSettingsResultOf(v) {
         promptedThisSession: o['promptedThisSession'] === true,
         guide: o['guide'] === 'shown' ? 'shown' : 'unavailable',
         appName: typeof name === 'string' ? name.slice(0, 256) : '',
+    };
+}
+/** P0-1B: a parked confirmation from main, only its known fields. */
+function parkedConfirmationOf(v) {
+    if (!v || typeof v !== 'object') {
+        return null;
+    }
+    const o = v;
+    const s = (k, max = 500) => typeof k === 'string' ? k.slice(0, max) : '';
+    const sn = (k, max = 500) => typeof k === 'string' && k ? k.slice(0, max) : null;
+    const el = (o['element'] && typeof o['element'] === 'object' ? o['element'] : {});
+    const crop = o['cropDataUrl'];
+    return {
+        category: s(o['category'], 16),
+        source: o['source'] === 'layer2' ? 'layer2' : 'layer1',
+        ruleId: s(o['ruleId'], 64),
+        appName: s(o['appName'], 120),
+        bundleId: s(o['bundleId'], 255),
+        windowTitle: s(o['windowTitle'], 120),
+        element: {
+            role: s(el['role'], 40),
+            subrole: s(el['subrole'], 40),
+            label: s(el['label'], 120),
+        },
+        method: s(o['method'], 64),
+        textToSend: sn(o['textToSend']),
+        recipient: sn(o['recipient'], 120),
+        host: sn(o['host'], 120),
+        secureField: o['secureField'] === true,
+        agentSays: null,
+        expiresAtMs: typeof o['expiresAtMs'] === 'number' ? o['expiresAtMs'] : 0,
+        canApprove: o['canApprove'] === true && o['secureField'] !== true,
+        cropDataUrl: typeof crop === 'string' && crop.startsWith('data:image/png;base64,')
+            ? crop
+            : null,
+    };
+}
+const CONFIRM_REFUSALS = [
+    'unavailable',
+    'not_shown',
+    'too_soon',
+    'not_focused',
+    'no_user_activation',
+    'cannot_approve',
+    'already_decided',
+];
+/** P0-1B: main's answer to confirmParkedOp. */
+function confirmResultOf(v) {
+    const o = (v && typeof v === 'object' ? v : {});
+    if (o['ok'] === true) {
+        return { ok: true };
+    }
+    const r = CONFIRM_REFUSALS.find((x) => x === o['reason']);
+    return { ok: false, reason: r ?? 'unavailable' };
+}
+/** A real user gesture in this frame (transient user activation). */
+function userActivated() {
+    const a = globalThis.navigator?.userActivation;
+    return a?.isActive === true;
+}
+const OK_REASONS = [
+    'invalid',
+    'denied',
+    'never_always',
+    'unavailable',
+    'full',
+    'not_focused',
+    'no_user_activation',
+    'cannot_always',
+];
+const CONSENT_REFUSALS = [
+    'unavailable',
+    'not_shown',
+    'too_soon',
+    'not_focused',
+    'no_user_activation',
+    'cannot_always',
+    'denied',
+];
+/** P0-1A H2: main's consent card view, only its known fields. */
+function appConsentOf(v) {
+    if (!v || typeof v !== 'object') {
+        return null;
+    }
+    const o = v;
+    const tiers = ['denied', 'never_always', 'normal'];
+    const tier = tiers.find((t) => t === o['tier']);
+    if (typeof o['token'] !== 'string' ||
+        !/^[A-Za-z0-9_-]{22}$/.test(o['token']) ||
+        typeof o['bundleId'] !== 'string' ||
+        !tier) {
+        return null;
+    }
+    const icon = o['iconDataUrl'];
+    return {
+        token: o['token'],
+        bundleId: o['bundleId'].slice(0, 255),
+        name: typeof o['name'] === 'string' ? o['name'].slice(0, 256) : '',
+        iconDataUrl: typeof icon === 'string' && icon.startsWith('data:image/png;base64,')
+            ? icon
+            : null,
+        tier,
+        canAlways: o['canAlways'] === true && tier === 'normal',
+        identityVerified: o['identityVerified'] === true,
+    };
+}
+/** Main's {ok} answer, only its known fields. */
+function okOf(v) {
+    const o = (v && typeof v === 'object' ? v : {});
+    if (o['ok'] === true) {
+        return { ok: true };
+    }
+    const r = OK_REASONS.find((x) => x === o['reason']);
+    return { ok: false, reason: r ?? 'unavailable' };
+}
+/** P0-1A: main's app policies, only their known fields. */
+function appPoliciesOf(v) {
+    const o = (v && typeof v === 'object' ? v : {});
+    const statuses = ['none', 'ok', 'tampered', 'unavailable'];
+    const tiers = ['denied', 'never_always', 'normal'];
+    const status = statuses.find((s) => s === o['status']) ?? 'none';
+    const apps = Array.isArray(o['apps']) ? o['apps'].slice(0, 64) : [];
+    return {
+        status,
+        apps: apps.flatMap((a) => {
+            const x = (a && typeof a === 'object' ? a : {});
+            const policy = x['policy'] === 'always' || x['policy'] === 'never'
+                ? x['policy']
+                : undefined;
+            if (typeof x['bundleId'] !== 'string' || !policy) {
+                return [];
+            }
+            return [
+                {
+                    bundleId: x['bundleId'].slice(0, 255),
+                    name: typeof x['name'] === 'string' ? x['name'].slice(0, 256) : '',
+                    iconDataUrl: typeof x['iconDataUrl'] === 'string' &&
+                        x['iconDataUrl'].startsWith('data:image/png;base64,')
+                        ? x['iconDataUrl']
+                        : null,
+                    policy,
+                    tier: tiers.find((t) => t === x['tier']) ?? 'normal',
+                    identityVerified: x['identityVerified'] === true,
+                    lastUsedAt: typeof x['lastUsedAt'] === 'number' ? x['lastUsedAt'] : null,
+                },
+            ];
+        }),
     };
 }
 const computerPreviewAPI = {
@@ -503,6 +692,16 @@ const computerPreviewAPI = {
             electron_1.ipcRenderer.removeListener('computer-preview:active-agents', handler);
         };
     },
+    getActiveAgentScopes: async () => activeAgentScopesOf(await electron_1.ipcRenderer.invoke('computer-preview:get-active-agent-scopes')),
+    onActiveAgentScopes: (callback) => {
+        const handler = (_event, scopes) => {
+            callback(activeAgentScopesOf(scopes));
+        };
+        electron_1.ipcRenderer.on('computer-preview:active-agent-scopes', handler);
+        return () => {
+            electron_1.ipcRenderer.removeListener('computer-preview:active-agent-scopes', handler);
+        };
+    },
     getPermissions: async () => permissionsOf(await electron_1.ipcRenderer.invoke('computer-permissions:get')),
     openPermissionSettings: async (pane) => {
         if (pane !== 'accessibility' && pane !== 'screenRecording') {
@@ -516,8 +715,110 @@ const computerPreviewAPI = {
     relaunchApp: async () => {
         await electron_1.ipcRenderer.invoke('computer-permissions:relaunch');
     },
+    syncAgentAttention: async (state) => {
+        try {
+            await electron_1.ipcRenderer.invoke('computer-permissions:sync-attention', state);
+        }
+        catch (_e) {
+            // Computer use is off (no handler) or the snapshot was refused.
+        }
+    },
+    getParkedConfirmation: async (displayId) => {
+        if (typeof displayId !== 'string' ||
+            !/^[A-Za-z0-9_-]{22}$/.test(displayId)) {
+            return null;
+        }
+        try {
+            return parkedConfirmationOf(await electron_1.ipcRenderer.invoke('computer-permissions:get-parked-confirmation', displayId));
+        }
+        catch (_e) {
+            return null; // computer use is off
+        }
+    },
+    confirmParkedOp: async (displayId, choice) => {
+        if (!userActivated()) {
+            return { ok: false, reason: 'no_user_activation' };
+        }
+        try {
+            return confirmResultOf(await electron_1.ipcRenderer.invoke('computer-permissions:confirm-parked-op', displayId, choice));
+        }
+        catch (_e) {
+            return { ok: false, reason: 'unavailable' };
+        }
+    },
+    getAppPolicies: async (opts) => {
+        try {
+            return appPoliciesOf(await electron_1.ipcRenderer.invoke('computer-permissions:get-app-policies', opts?.icons === true ? { icons: true } : {}));
+        }
+        catch (_e) {
+            return { status: 'none', apps: [] };
+        }
+    },
+    setAppPolicy: async (bundleId, choice, name) => {
+        if (!userActivated()) {
+            return { ok: false, reason: 'no_user_activation' };
+        }
+        try {
+            return okOf(await electron_1.ipcRenderer.invoke('computer-permissions:set-app-policy', bundleId, choice, name));
+        }
+        catch (_e) {
+            return { ok: false, reason: 'unavailable' };
+        }
+    },
+    getAppConsent: async (appKey) => {
+        if (typeof appKey !== 'string' ||
+            appKey.length === 0 ||
+            appKey.length > 255) {
+            return null;
+        }
+        try {
+            return appConsentOf(await electron_1.ipcRenderer.invoke('computer-permissions:get-app-consent', appKey));
+        }
+        catch (_e) {
+            return null; // computer use is off
+        }
+    },
+    setAppPolicyFromCard: async (token, choice) => {
+        if (!userActivated()) {
+            return { ok: false, reason: 'no_user_activation' };
+        }
+        const v = await electron_1.ipcRenderer
+            .invoke('computer-permissions:set-app-policy-from-card', token, choice)
+            .catch(() => undefined);
+        const o = (v && typeof v === 'object' ? v : {});
+        if (o['ok'] === true) {
+            return { ok: true };
+        }
+        return {
+            ok: false,
+            reason: CONSENT_REFUSALS.find((x) => x === o['reason']) ?? 'unavailable',
+        };
+    },
+    revokeAllAlways: async () => {
+        if (!userActivated()) {
+            return { ok: false, reason: 'no_user_activation' };
+        }
+        try {
+            return okOf(await electron_1.ipcRenderer.invoke('computer-permissions:revoke-all-always'));
+        }
+        catch (_e) {
+            return { ok: false, reason: 'unavailable' };
+        }
+    },
     stopAll: async () => {
         await electron_1.ipcRenderer.invoke('computer-preview:stop-all');
+    },
+    onStopAll: (callback) => {
+        const handler = (_event, raw) => {
+            const e = stopAllEventOf(raw);
+            if (e) {
+                callback(e);
+            }
+        };
+        electron_1.ipcRenderer.on('computer-preview:stopped-all', handler);
+        return () => {
+            electron_1.ipcRenderer.removeListener('computer-preview:stopped-all', handler);
+        };
     },
     stopAgent: async (actorId) => {
         await electron_1.ipcRenderer.invoke('computer-preview:stop-agent', actorId);
@@ -6412,7 +6713,222 @@ if (!isRemoteWindow) {
     "Describe your Remote Control issue...": "描述您的远程控制问题...",
     "Please provide a more detailed description (at least 10 characters).": "请提供更详细的描述（至少 10 个字符）。",
     "Please provide a more detailed steps to reproduce (at least 5 characters).": "请提供更详细的复现步骤（至少 5 个字符）。",
-    "For any feedback that does not fit into the above categories.": "适用于不属于上述分类的任何反馈。"
+    "For any feedback that does not fit into the above categories.": "适用于不属于上述分类的任何反馈。",
+    "Choose sites to sign into using your Chrome sessions. Nothing is selected until you choose it.": "选择要使用 Chrome 会话登录的站点。在您勾选之前不会选中任何站点。",
+    "Back to Cookies by Site": "返回按站点管理 Cookie",
+    "Import from Chrome": "从 Chrome 导入",
+    "Import selected": "导入所选项",
+    "Select Chrome profile": "选择 Chrome 配置文件",
+    "Chrome profile": "Chrome 配置文件",
+    "Checking Chrome profiles...": "正在检查 Chrome 配置文件...",
+    "Could not check Chrome profiles.": "无法检查 Chrome 配置文件。",
+    "Loading Chrome profiles…": "正在加载 Chrome 配置文件…",
+    "Loading Chrome sites…": "正在加载 Chrome 站点…",
+    "Couldn't load Chrome profiles.": "无法加载 Chrome 配置文件。",
+    "Couldn't load Chrome sites.": "无法加载 Chrome 站点。",
+    "Sites in Chrome": "Chrome 中的站点",
+    "Search Chrome sites": "搜索 Chrome 站点",
+    "No local Chrome profile available. Managed and work profiles are excluded.": "无可用的本地 Chrome 配置文件。受管配置文件与工作配置文件已排除。",
+    "No sites have cookies in this Chrome profile.": "此 Chrome 配置文件中没有存有 Cookie 的站点。",
+    "No cookies found for the selected sites in Chrome.": "在 Chrome 中未找到所选站点的 Cookie。",
+    "Sign in directly on Google.": "请直接在 Google 页面登录。",
+    "Signed in here · Available in Chrome": "此处已登录 · Chrome 中可用",
+    "Signed in in Chrome": "已在 Chrome 中登录",
+    "Chrome blocked cookie access while running. Open chrome://inspect/#remote-debugging in Chrome, turn on remote debugging, then try again.": "Chrome 运行期间阻止了 Cookie 访问。请在 Chrome 中打开 chrome://inspect/#remote-debugging，开启远程调试后重试。",
+    "Copy Chrome remote debugging link": "复制 Chrome 远程调试链接",
+    "Copied Chrome remote debugging link": "已复制 Chrome 远程调试链接",
+    "Approved Sites": "已批准的站点",
+    "One list for all websites the agent can visit or read. Accessible from both General → Permissions and Browser.": "统一管理智能体可访问或读取的所有网站列表，可从“通用 → 权限”和“浏览器”两处进入。",
+    "Configure the websites the agent can visit or read.": "配置智能体可访问或读取的网站。",
+    "Site Access": "站点访问权限",
+    "Websites allowed, asked, or blocked for the agent. Clicking \"Always allow\" on a prompt adds the site here.": "为智能体允许、询问或阻止的网站。在提示中点击“总是允许”会将站点添加到此处。",
+    "Browser File Downloads": "浏览器文件下载",
+    "Allow or block sites from saving files to your computer through the built-in browser.": "允许或阻止站点通过内置浏览器将文件保存到您的电脑。",
+    "Wildcard (*) sites are not supported. Enter a specific site like example.com.": "不支持通配符 (*) 站点，请输入具体站点（如 example.com）。",
+    "Add site": "添加站点",
+    "Back to General": "返回通用",
+    "Back to Browser": "返回浏览器",
+    "Settings → General → Permissions": "设置 → 通用 → 权限",
+    "Settings → Browser → Browser Subagent": "设置 → 浏览器 → 浏览器子智能体",
+    "Opened from Settings → General → Permissions — edits here update the single shared list.": "从设置 → 通用 → 权限打开 — 在此处的编辑会同步更新同一份共享列表。",
+    "Opened from Settings → Browser → Browser Subagent — edits here update the single shared list.": "从设置 → 浏览器 → 浏览器子智能体打开 — 在此处的编辑会同步更新同一份共享列表。",
+    "Allowed Domains": "允许的域名",
+    "The page shows here once the agent opens one.": "智能体打开页面后将在此处显示。",
+    "The browser was restarted. Pages that were open, text typed into them and sign-ins from before are gone.": "浏览器已重启。此前打开的页面、输入的内容以及登录状态均已清除。",
+    "The browser session restarted; earlier tabs were closed.": "浏览器会话已重启，早前的标签页已关闭。",
+    "Starting the browser…": "正在启动浏览器…",
+    "Computer use: app permissions": "桌面操控：应用权限",
+    "Computer app access": "桌面应用访问权限",
+    "Sensitive action confirmation": "敏感操作确认",
+    "Apps set to Always can be used in the background without asking; the agent still asks before deleting or sending. Terminals, code editors, password managers and system settings are always blocked.": "设为“总是”的应用可在后台无需询问直接使用；智能体在执行删除或发送操作前仍会询问。终端、代码编辑器、密码管理器与系统设置始终禁止访问。",
+    "Revoke all Always": "撤销全部“总是”权限",
+    "App permissions were reset: every app asks again.": "应用权限已重置：所有应用均会重新询问。",
+    "App permissions are unavailable right now.": "应用权限当前不可用。",
+    "No apps are set to Always or Never. Choose one when the agent asks to control an app.": "暂无设为“总是”或“从不”的应用。当智能体请求控制某个应用时可进行选择。",
+    "Never used": "从未使用",
+    "Take a moment to read the request, then choose again.": "请先仔细阅读请求内容，然后重新选择。",
+    "Click the button in this window to choose.": "请点击此窗口中的按钮进行选择。",
+    "Always isn't available for this app. Allow it for this task or conversation instead.": "此应用不支持“总是允许”，请改为在本次任务或当前对话中允许。",
+    "Always isn't available for this app.": "此应用不支持“总是允许”。",
+    "This app is blocked for computer use.": "此应用已被禁止用于桌面操控。",
+    "Couldn't save this choice. Choose an option below instead.": "无法保存此选择，请改选下方的选项。",
+    "Choose again.": "请重新选择。",
+    "Click in this window, then choose again.": "请先点击此窗口内部，然后重新选择。",
+    "Too many apps are set. Remove one first.": "已配置的应用数量达到上限，请先移除一个。",
+    "Couldn't save this change. Try again.": "无法保存此更改，请重试。",
+    "Checking app identity…": "正在验证应用身份…",
+    "App identity check is taking longer than expected": "应用身份验证耗时超出预期",
+    "Could not verify app identity": "无法验证应用身份",
+    "Waiting for app identity verification": "正在等待应用身份验证",
+    "Saving your choice": "正在保存您的选择",
+    "Available in a moment": "即将可用",
+    "Choice already saved": "选择已保存",
+    "· verified": "· 已验证",
+    "· identity not verified": "· 身份未验证",
+    "Confirm before the agent continues": "智能体继续操作前请确认",
+    "Loading what the agent wants to do…": "正在加载智能体请求的操作…",
+    "This request is no longer available.": "此请求已失效。",
+    "A sensitive action is waiting.": "有一项敏感操作正在等待确认。",
+    "Agent's description (not verified)": "智能体提供的说明（未经验证）",
+    "Approve isn’t available: type this yourself.": "无法直接批准：请亲自输入此内容。",
+    "Approve isn't available: type this yourself.": "无法直接批准：请亲自输入此内容。",
+    "Approve isn’t available for this action.": "此操作不支持直接批准。",
+    "Approve isn't available for this action.": "此操作不支持直接批准。",
+    "Approve isn’t available: there is no screenshot of the target.": "无法直接批准：缺少目标区域的截图。",
+    "Approve isn't available: there is no screenshot of the target.": "无法直接批准：缺少目标区域的截图。",
+    "Take over myself": "由我亲自接管",
+    "Deny & Stop": "拒绝并停止",
+    "Verified": "已验证",
+    "Text to type": "输入文本",
+    "Text to send": "发送文本",
+    "Sensitive action": "敏感操作",
+    "Purchase": "购买",
+    "Take a moment to review, then try again.": "请先仔细核对，然后重试。",
+    "Click again in the app.": "请在应用中重新点击。",
+    "This action can't be approved here. Take over or deny.": "此操作无法在此处批准，请选择接管或拒绝。",
+    "Already answered — nothing was performed.": "已作答 — 未执行任何操作。",
+    "Stopping…": "正在停止…",
+    "Banked Resets": "储备重置",
+    "Covered by Banked Resets": "支持储备重置",
+    "Refill your Gemini limits to 100%. The soonest-expiring reset is used first.": "将您的 Gemini 限额立即恢复至 100%，优先使用最先到期的重置次数。",
+    "Use 1 banked reset?": "使用 1 次储备重置？",
+    "Use reset": "使用重置",
+    "Reset Gemini usage": "重置 Gemini 用量",
+    "Resetting Gemini usage": "正在重置 Gemini 用量",
+    "Could not reset quota right now. Please try again in a moment.": "当前无法重置配额，请稍后再试。",
+    "Your Gemini usage does not need a reset right now (all covered limits are already at 100%).": "您的 Gemini 用量当前无需重置（所有涵盖的限额均已处于 100%）。",
+    "Only your Google One family plan manager can redeem banked resets.": "仅您的 Google One 家庭方案管理员可使用储备重置。",
+    "Banked resets cannot be used right now.": "当前无法使用储备重置。",
+    "Gemini limits": "Gemini 限额",
+    "Gemini quota reset": "Gemini 配额重置",
+    "no banked resets": "0 次储备重置",
+    "You have a banked reset": "您有可用的储备重置",
+    "— use it now to restore 100%.": "— 立即使用即可恢复至 100%。",
+    "You still have at least 20% quota remaining. Unused quota won't carry over.": "您仍剩余至少 20% 的配额，未使用的配额不会结转。",
+    "Gemini quota restored to 100%!": "Gemini 配额已恢复至 100%！",
+    "Gemini quota restored to 100%! Your banked reset was applied.": "Gemini 配额已恢复至 100%！您的储备重置已生效。",
+    "Your banked reset was applied. You can continue your conversation immediately.": "您的储备重置已生效，现在可以立即继续对话。",
+    "API Keys": "API 密钥",
+    "Gemini API Key": "Gemini API 密钥",
+    "Add your Google AI Studio key to use Gemini models at API pricing for chats on this computer.": "添加您的 Google AI Studio 密钥，以按 API 计费标准在此电脑上的对话中使用 Gemini 模型。",
+    "your Google AI Studio key": "您的 Google AI Studio 密钥",
+    "to use Gemini models at API pricing for chats on this computer.": "，以按 API 计费标准在此电脑上的对话中使用 Gemini 模型。",
+    "Using your Gemini API key": "正在使用您的 Gemini API 密钥",
+    "Manage API Key": "管理 API 密钥",
+    "Enter API key": "输入 API 密钥",
+    "Show API key": "显示 API 密钥",
+    "Hide API key": "隐藏 API 密钥",
+    "Delete key": "删除密钥",
+    "Saved Gemini API key": "已保存的 Gemini API 密钥",
+    "API key saved.": "API 密钥已保存。",
+    "API key reset.": "API 密钥已重置。",
+    "API key deleted.": "API 密钥已删除。",
+    "Resetting...": "正在重置...",
+    "Copied version details": "已复制版本详情",
+    "Untrusted folders": "不受信任的文件夹",
+    "This project is in Restricted Mode": "此项目处于受限模式",
+    "This project is in Restricted Mode because it contains an untrusted folder. Customizations from this project (MCP servers, hooks, agents, plugins, environment variables) are blocked until all of its folders are trusted.": "此项目因包含不受信任的文件夹而处于受限模式。在该项目的所有文件夹均受信任之前，来自此项目的自定义项（MCP 服务器、钩子、智能体、插件、环境变量）均会被阻止。",
+    "Trusting a folder also allows customizations in its parent folders, up to the root of its repository.": "信任某个文件夹后，也会允许其父文件夹（直至仓库根目录）中的自定义项。",
+    "Trusting applies from your next message.": "信任设置将从您的下一条消息起生效。",
+    "Stay restricted": "保持受限模式",
+    "Trust": "信任",
+    "Couldn't trust this project. Try again.": "无法信任此项目，请重试。",
+    "Couldn't trust these folders. Try again.": "无法信任这些文件夹，请重试。",
+    "Replace Skill": "替换技能",
+    "Replace": "替换",
+    "Available Locally": "本地可用",
+    "Available in Remote": "远程可用",
+    "Upload to Remote": "上传到远程",
+    "Upload": "上传",
+    "Uploading...": "正在上传...",
+    "Skill folder name cannot be empty.": "技能文件夹名称不能为空。",
+    "Selected folder is empty.": "所选文件夹为空。",
+    "Failed to upload skill.": "上传技能失败。",
+    "Failed to open folder picker.": "无法打开文件夹选择器。",
+    "Failed to read skill folder.": "无法读取技能文件夹。",
+    "Failed to check existing skills.": "无法检查现有技能。",
+    "This removes it from your remote personal skills.": "这会将其从您的远程个人技能中移除。",
+    "This removes it from your config directory.": "这会将其从您的配置目录中移除。",
+    "Re-upload the folder if you want it back.": "如需恢复，请重新上传该文件夹。",
+    "Seasonal touches": "节日彩蛋",
+    "Small holiday details through Jan 1": "持续至 1 月 1 日的节日小细节",
+    "Hide Seasonal Touches": "隐藏节日彩蛋",
+    "Hide snow": "隐藏雪花",
+    "Hide name and email": "隐藏姓名和邮箱",
+    "Hide your name, email, and profile photo from the greeting, settings, and feedback screens.": "在问候语、设置页和反馈界面中隐藏您的姓名、邮箱与头像。",
+    "Rate call": "评价通话",
+    "Good voice call": "通话体验好",
+    "Bad voice call": "通话体验不佳",
+    "What did you like? Select any that apply (optional).": "您喜欢哪些方面？可多选（可选）。",
+    "What was off? Select any that apply (optional).": "存在哪些问题？可多选（可选）。",
+    "What did you like about this call? (optional)": "这次通话有哪些让您满意的地方？（可选）",
+    "Tell us anything else here (optional)": "请在此补充其他反馈（可选）",
+    "Additional voice call feedback": "补充语音通话反馈",
+    "Thanks for the feedback": "感谢您的反馈",
+    "Got it done": "顺利完成任务",
+    "Clear answers": "回答清晰",
+    "Understood me": "理解准确",
+    "Accurate": "内容准确",
+    "Natural voice": "声音自然",
+    "Fast replies": "响应迅速",
+    "Misheard me": "听错我的话",
+    "Made things up": "胡乱编造",
+    "Too wordy": "过于啰嗦",
+    "Too slow": "响应太慢",
+    "Didn't do it": "未完成任务",
+    "Call dropped": "通话中断",
+    "Cut me off": "打断我说话",
+    "Voice dictation error": "语音听写错误",
+    "Dismiss voice dictation error": "关闭语音听写错误提示",
+    "Personal Agents": "个人智能体",
+    "Team Agents": "团队智能体",
+    "Same conversation each run": "每次运行使用同一对话",
+    "New conversation each run": "每次运行新建对话",
+    "Each run continues this automation’s latest unarchived conversation, or starts one if there is none.": "每次运行都会继续此自动化最近一次未归档的对话；若无可用对话则新建一个。",
+    "Each run continues this automation's latest unarchived conversation, or starts one if there is none.": "每次运行都会继续此自动化最近一次未归档的对话；若无可用对话则新建一个。",
+    "Runs in": "运行方式",
+    "in the same conversation": "在同一对话中",
+    "Change conversation": "更改对话模式",
+    "Queued": "已排队",
+    "Queued for delivery to the agent": "已排队等待发送给智能体",
+    "Delivered to agent": "已送达智能体",
+    "Message delivery failed": "消息投递失败",
+    "Retrying…": "正在重试…",
+    "Use /feedback on its own to open the feedback form": "请单独输入 /feedback 以打开反馈表单",
+    "Feedback is not available here": "此处暂不支持反馈功能",
+    "Send feedback or report a problem.": "发送反馈或报告问题。",
+    "Could not load plugin panels.": "无法加载插件面板。",
+    "Could not load plugin panels": "无法加载插件面板",
+    "Could not load the plugin panel.": "无法加载插件面板。",
+    "Could not start the plugin panel.": "无法启动插件面板。",
+    "Plugin panel is unavailable.": "插件面板不可用。",
+    "Plugin panel is stopped.": "插件面板已停止。",
+    "Could not load the app view:": "无法加载应用视图：",
+    "Compacted since the last response; counts update after the next one.": "上次回复后已压缩上下文，统计计数将在下次回复后更新。",
+    "Sign in to an app once and your agent can use it on any device. Newly connected apps are available in new conversations. Open an app to see the account it uses or to disconnect it.": "只需登录应用一次，您的智能体即可在任意设备上使用。新连接的应用将在新对话中生效。打开应用即可查看其关联账户或断开连接。",
+    "Pick one of these themes under Preset in Settings > Appearance.": "可在“设置 > 外观”的“预设”下选择以上任意主题。",
+    "Already turned on": "已开启",
+    "Not responding": "未响应"
 };
 
   const coreWords = {
@@ -11023,6 +11539,484 @@ if (!isRemoteWindow) {
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
+
+    // ===== v2.38.0 动态翻译规则（Chrome Cookie 导入、桌面应用权限/确认卡片、储备重置、API 密钥、受限模式工作区信任与技能上传） =====
+    if (/^Chrome:\s*([^\r\n]{1,80})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Chrome:\s*([^\r\n]{1,80})$/, (_m, p) => 'Chrome：' + p.trim());
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^(Import|Update|Delete|Deleted) cookies for ([^\r\n]{1,160})$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^(Import|Update|Delete|Deleted) cookies for ([^\r\n]{1,160})$/,
+        (_m, act, site) => {
+          if (act === 'Import') return '为 ' + site + ' 导入 Cookie';
+          if (act === 'Update') return '更新 ' + site + ' 的 Cookie';
+          if (act === 'Delete') return '删除 ' + site + ' 的 Cookie';
+          return '已删除 ' + site + ' 的 Cookie';
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Import cookies from Chrome \(([^\r\n()]{1,160})\)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Import cookies from Chrome \(([^\r\n()]{1,160})\)$/,
+        (_m, site) => '从 Chrome 导入 Cookie（' + site + '）'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Could not import cookies for ([^\r\n]{1,160})\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Could not import cookies for ([^\r\n]{1,160})\.$/,
+        (_m, site) => '无法为 ' + site + ' 导入 Cookie。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Couldn['’]t delete cookies for ([^\r\n]{1,160})\. Try again\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Couldn['’]t delete cookies for ([^\r\n]{1,160})\. Try again\.$/,
+        (_m, site) => '无法删除 ' + site + ' 的 Cookie，请重试。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Couldn['’]t import cookies for ([^\r\n]{1,160})\. Try again\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Couldn['’]t import cookies for ([^\r\n]{1,160})\. Try again\.$/,
+        (_m, target) => {
+          const mSites = target.match(/^(\d+) sites?$/i);
+          const targetCn = mSites ? (mSites[1] + ' 个站点') : target;
+          return '无法为 ' + targetCn + ' 导入 Cookie，请重试。';
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^No cookies found for ([^\r\n]{1,200}) in Chrome\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^No cookies found for ([^\r\n]{1,200}) in Chrome\.$/,
+        (_m, target) => target === 'the selected sites'
+          ? '在 Chrome 中未找到所选站点的 Cookie。'
+          : ('在 Chrome 中未找到 ' + target + ' 的 Cookie。')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Imported (\d+) cookies? for (\d+) sites?; couldn['’]t import ([^\r\n]{1,200})\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Imported (\d+) cookies? for (\d+) sites?; couldn['’]t import ([^\r\n]{1,200})\.$/,
+        (_m, n, m, failed) => '已为 ' + m + ' 个站点导入 ' + n + ' 个 Cookie；无法导入 ' + failed + '。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Imported (\d+) cookies? for ([^\r\n]{1,160}) from (Chrome(?:\s+[^\r\n.]{1,80})?)\.(?: No cookies found for ([^\r\n]{1,200}) in Chrome\.)?$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Imported (\d+) cookies? for ([^\r\n]{1,160}) from (Chrome(?:\s+[^\r\n.]{1,80})?)\.(?: No cookies found for ([^\r\n]{1,200}) in Chrome\.)?$/,
+        (_m, n, target, src, emptySites) => {
+          const mSites = target.match(/^(\d+) sites?$/i);
+          const targetCn = mSites ? (mSites[1] + ' 个站点') : target;
+          const tail = emptySites ? ('在 Chrome 中未找到 ' + emptySites + ' 的 Cookie。') : '';
+          return '已从 ' + src + ' 为 ' + targetCn + ' 导入 ' + n + ' 个 Cookie。' + tail;
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Imported (\d+) cookies? from (Chrome(?:\s+[^\r\n]{1,80})?) and reloaded ([^\r\n]{1,160})\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Imported (\d+) cookies? from (Chrome(?:\s+[^\r\n]{1,80})?) and reloaded ([^\r\n]{1,160})\.$/,
+        (_m, n, src, site) => '已从 ' + src + ' 导入 ' + n + ' 个 Cookie 并重新加载 ' + site + '。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^No sites match [“"]([^\r\n”"]{1,160})[”"]\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^No sites match [“"]([^\r\n”"]{1,160})[”"]\.$/,
+        (_m, q) => '没有匹配“' + q + '”的站点。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^No settings match [“"]?([^\r\n”"]{1,120})[”"]?$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^No settings match [“"]?([^\r\n”"]{1,120})[”"]?$/,
+        (_m, q) => '没有匹配“' + q + '”的设置'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^([^\r\n]{1,80}) waits while you use its tab; other agents keep working\. Select Done to hand the tab back\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^([^\r\n]{1,80}) waits while you use its tab; other agents keep working\. Select Done to hand the tab back\.$/,
+        (_m, ag) => ag + ' 会在您使用其标签页期间等待，其他智能体继续工作。选择“完成”即可交还标签页。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^([^\r\n]{1,80}) has stopped; other agents keep working\. The tab is yours until you select Done\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^([^\r\n]{1,80}) has stopped; other agents keep working\. The tab is yours until you select Done\.$/,
+        (_m, ag) => ag + ' 已停止，其他智能体继续工作。在您选择“完成”之前，此标签页归您操作。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Stopped (\d+) agents? · Always-allowed apps unchanged$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Stopped (\d+) agents? · Always-allowed apps unchanged$/,
+        (_m, n) => '已停止 ' + n + ' 个智能体 · 设为“总是允许”的应用保持不变'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Last used (\d[^\r\n]{1,80})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Last used (\d[^\r\n]{1,80})$/, (_m, dt) => '上次使用：' + dt);
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Permission for ([^\r\n]{1,120})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Permission for ([^\r\n]{1,120})$/, (_m, app) => app + ' 的权限');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^([^\r\n]{1,80}) couldn['’]t save this (choice|change)\. (Choose an option below instead\.|Try again\.)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^([^\r\n]{1,80}) couldn['’]t save this (choice|change)\. (Choose an option below instead\.|Try again\.)$/,
+        (_m, host, kind) => host + (kind === 'choice' ? ' 无法保存此选择，请改选下方的选项。' : ' 无法保存此更改，请重试。')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Already saved in ([^\r\n]{1,80})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Already saved in ([^\r\n]{1,80})$/, (_m, host) => '已在 ' + host + ' 中保存');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^· verified by ([^\r\n]{1,80})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^· verified by ([^\r\n]{1,80})$/, (_m, host) => '· 已由 ' + host + ' 验证');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Verified by ([^\r\n]{1,80})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Verified by ([^\r\n]{1,80})$/, (_m, host) => '已由 ' + host + ' 验证');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Allow stays disabled until ([^\r\n]{1,80}) verifies this app\. You can wait, retry, or deny\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Allow stays disabled until ([^\r\n]{1,80}) verifies this app\. You can wait, retry, or deny\.$/,
+        (_m, host) => '在' + (host === 'the host' ? '宿主应用' : (' ' + host + ' ')) + '完成此应用验证前，“允许”将保持禁用。您可以等待、重试或拒绝。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Couldn['’]t verify this app with ([^\r\n]{1,80})\. Allow stays disabled — (retry or deny|deny this request)\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Couldn['’]t verify this app with ([^\r\n]{1,80})\. Allow stays disabled — (retry or deny|deny this request)\.$/,
+        (_m, host, tail) => '无法通过' + (host === 'the host' ? '宿主应用' : (' ' + host + ' ')) + '验证此应用，“允许”保持禁用 — 请' + (tail === 'retry or deny' ? '重试或拒绝。' : '拒绝此请求。')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Always allow ([^\r\n]{1,120}) \(still asks before deleting or sending\)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Always allow ([^\r\n]{1,120}) \(still asks before deleting or sending\)$/,
+        (_m, app) => '总是允许 ' + app + '（删除或发送前仍会询问）'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Never allow ([^\r\n]{1,120})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Never allow ([^\r\n]{1,120})$/, (_m, app) => '从不允许 ' + app);
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Always isn['’]t offered for ([^\r\n:]{1,120}): it can reach your messages, files or the web\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Always isn['’]t offered for ([^\r\n:]{1,120}): it can reach your messages, files or the web\.$/,
+        (_m, app) => '不为 ' + app + ' 提供“总是允许”选项：该应用可访问您的消息、文件或网页。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Click again in ([^\r\n.]{1,80})\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Click again in ([^\r\n.]{1,80})\.$/,
+        (_m, host) => host === 'the app' ? '请在应用中重新点击。' : ('请在 ' + host + ' 中重新点击。')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Screenshot of ([^\r\n]{1,160}) in ([^\r\n]{1,120})$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Screenshot of ([^\r\n]{1,160}) in ([^\r\n]{1,120})$/,
+        (_m, target, app) => {
+          const tgtCn = target === 'the target' ? '目标区域' : target;
+          return app === 'the app'
+            ? ('应用中' + (/^[A-Za-z0-9]/.test(tgtCn) ? (' ' + tgtCn) : tgtCn) + ' 的截图')
+            : (app + ' 中' + (/^[A-Za-z0-9]/.test(tgtCn) ? (' ' + tgtCn) : tgtCn) + ' 的截图');
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^(Delete|Send|Purchase|Share|Sign in|Sensitive action) · ([A-Za-z][A-Za-z0-9_]{0,63})$/.test(trimmed)) {
+      const catMap238 = {
+        Delete: '删除',
+        Send: '发送',
+        Purchase: '购买',
+        Share: '分享',
+        'Sign in': '登录',
+        'Sensitive action': '敏感操作',
+      };
+      const fixed = trimmed.replace(
+        /^(Delete|Send|Purchase|Share|Sign in|Sensitive action) · ([A-Za-z][A-Za-z0-9_]{0,63})$/,
+        (_m, cat, method) => (catMap238[cat] || cat) + ' · ' + method
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^(\d+) banked resets?( available)?$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^(\d+) banked resets?( available)?$/,
+        (_m, n, avail) => n + ' 次储备重置' + (avail ? '可用' : '')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Use banked reset \((\d+) left\)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Use banked reset \((\d+) left\)$/,
+        (_m, n) => '使用储备重置（剩余 ' + n + ' 次）'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^(\d+) left$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^(\d+) left$/, (_m, n) => '剩余 ' + n + ' 次');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Gemini ((?:\d+[smhd]|Daily|Weekly)(?:\s*\+\s*(?:\d+[smhd]|Daily|Weekly))*)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Gemini ((?:\d+[smhd]|Daily|Weekly)(?:\s*\+\s*(?:\d+[smhd]|Daily|Weekly))*)$/,
+        (_m, wins) => {
+          const winCn = wins
+            .replace(/\bDaily\b/g, '每日')
+            .replace(/\bWeekly\b/g, '每周');
+          return 'Gemini ' + winCn + (/[\u4e00-\u9fff]$/.test(winCn) ? '限额' : ' 限额');
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Gemini ([0-9a-z,\s-]{1,80}) limits?$/.test(trimmed) && /^(?:(?:\d+-(?:second|minute|hour|day)|daily|weekly)(?:,\s*|\s+and\s+|$))+$/i.test(RegExp.$1.trim())) {
+      const fixed = trimmed.replace(
+        /^Gemini ([0-9a-z,\s-]{1,80}) limits?$/,
+        (_m, wins) => {
+          const unitMap = { second: '秒', minute: '分钟', hour: '小时', day: '天' };
+          const parts = wins.trim().split(/(?:,\s*|\s+and\s+)/i).filter(Boolean).map((tok) => {
+            const low = tok.trim().toLowerCase();
+            if (low === 'daily') return '每日';
+            if (low === 'weekly') return '每周';
+            const um = low.match(/^(\d+)-(second|minute|hour|day)$/);
+            return um ? (um[1] + ' ' + unitMap[um[2]]) : tok.trim();
+          });
+          return 'Gemini ' + parts.join('与') + '限额';
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^([^\r\n·]{1,80}) · Expires ([^\r\n(]{1,40}) \((\d+)d left\)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^([^\r\n·]{1,80}) · Expires ([^\r\n(]{1,40}) \((\d+)d left\)$/,
+        (_m, cov, dt, days) => translateString(cov.trim()) + ' · ' + dt.trim() + ' 到期（剩余 ' + days + ' 天）'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^ · Expires ([^\r\n(]{1,40}) \((\d+)d left\)$/.test(text) || /^· Expires ([^\r\n(]{1,40}) \((\d+)d left\)$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^· Expires ([^\r\n(]{1,40}) \((\d+)d left\)$/,
+        (_m, dt, days) => '· ' + dt.trim() + ' 到期（剩余 ' + days + ' 天）'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Redeemed ([^\r\n!]{1,100})! ([^\r\n]{1,100}) (?:is|are) back to 100%\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Redeemed ([^\r\n!]{1,100})! ([^\r\n]{1,100}) (?:is|are) back to 100%\.$/,
+        (_m, lbl, cov) => {
+          const lblCn = translateString(lbl.trim());
+          const covCn = translateString(cov.trim());
+          return '已使用' + (/^[A-Za-z0-9]/.test(lblCn) ? (' ' + lblCn) : lblCn) + '！' + covCn + (/^[A-Za-z0-9]$/.test(covCn.slice(-1)) ? ' 已恢复至 100%。' : '已恢复至 100%。');
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^This will restore your ([^\r\n]{1,100}) back to 100% using your (soonest-expiring )?banked reset \(([^\r\n,()]{1,100})(?:, expires ([^\r\n()]{1,40}))?\)\. You will have ([^\r\n.]{1,60}) remaining afterwards\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^This will restore your ([^\r\n]{1,100}) back to 100% using your (soonest-expiring )?banked reset \(([^\r\n,()]{1,100})(?:, expires ([^\r\n()]{1,40}))?\)\. You will have ([^\r\n.]{1,60}) remaining afterwards\.$/,
+        (_m, cov, soonest, lbl, exp, rem) => {
+          const covCn = translateString(cov.trim());
+          const lblCn = translateString(lbl.trim());
+          const remCn = translateString(rem.trim());
+          const covLead = /^[A-Za-z0-9]/.test(covCn) ? (' ' + covCn) : covCn;
+          const covTail = /[A-Za-z0-9]$/.test(covCn) ? ' ' : '';
+          const remLead = /^[A-Za-z0-9]/.test(remCn) ? (' ' + remCn) : remCn;
+          const expPart = exp ? ('，' + exp.trim() + ' 到期') : '';
+          return '这将把您的' + covLead + covTail + '恢复至 100%（使用您' + (soonest ? '最先到期的' : '的') + '储备重置：' + lblCn + expPart + '），之后还将剩余' + remLead + '。';
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^You have ([^\r\n—]{1,100}) — use it now to restore 100%\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^You have ([^\r\n—]{1,100}) — use it now to restore 100%\.$/,
+        (_m, lbl) => {
+          const lblCn = translateString(lbl.trim());
+          return '您有' + (/^[A-Za-z0-9]/.test(lblCn) ? (' ' + lblCn) : lblCn) + ' — 立即使用即可恢复至 100%。';
+        }
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Saved Gemini API key ending in ([^\s\r\n]{1,24})$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Saved Gemini API key ending in ([^\s\r\n]{1,24})$/,
+        (_m, suf) => '已保存尾号为 ' + suf + ' 的 Gemini API 密钥'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Changes take effect after restarting ([^\r\n.]{1,60})\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Changes take effect after restarting ([^\r\n.]{1,60})\.$/,
+        (_m, app) => '更改将在重启 ' + app + ' 后生效。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Trust folders in ([^\r\n?]{1,120})\?$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Trust folders in ([^\r\n?]{1,120})\?$/,
+        (_m, proj) => proj === 'this project' ? '信任此项目中的文件夹？' : ('信任 ' + proj + ' 中的文件夹？')
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^A personal skill named ([^\r\n]{1,120}) already exists\. Replace it with the selected folder\?$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^A personal skill named ([^\r\n]{1,120}) already exists\. Replace it with the selected folder\?$/,
+        (_m, id) => '名为 ' + id + ' 的个人技能已存在。是否用所选文件夹替换它？'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Invalid skill folder name "([^\r\n"]{1,160})"\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Invalid skill folder name "([^\r\n"]{1,160})"\.$/,
+        (_m, name) => '无效的技能文件夹名称“' + name + '”。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^File path "([^\r\n"]{1,240})" is too long for tar archive\.$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^File path "([^\r\n"]{1,240})" is too long for tar archive\.$/,
+        (_m, p) => '文件路径“' + p + '”过长，无法打包为 tar 归档。'
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Upload ([^\r\n]{1,120}) to Remote$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^Upload ([^\r\n]{1,120}) to Remote$/, (_m, name) => '将 ' + name + ' 上传到远程');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^More actions for ([^\r\n]{1,120})$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^More actions for ([^\r\n]{1,120})$/, (_m, name) => name + ' 的更多操作');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Filter skills and rules:\s*([^\r\n]{1,60})$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Filter skills and rules:\s*([^\r\n]{1,60})$/,
+        (_m, cat) => '筛选技能与规则：' + translateString(cat.trim())
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^([A-Za-z0-9._-]{1,100}) uploaded$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^([A-Za-z0-9._-]{1,100}) uploaded$/, (_m, id) => '已上传 ' + id);
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    if (/^Could not load the app view:\s*([^\r\n]{1,240})$/.test(trimmed)) {
+      const fixed = trimmed.replace(
+        /^Could not load the app view:\s*([^\r\n]{1,240})$/,
+        (_m, msg) => '无法加载应用视图：' + msg
+      );
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
     // 5. 大小写不敏感词典查找与末尾标点剥离重拼（O(1)，命中写入 stringCache）
     const caseInsensitiveHit = lowerDictionary.get(trimmed.toLowerCase());
     if (caseInsensitiveHit !== undefined) {
@@ -12354,6 +13348,147 @@ if (!isRemoteWindow) {
           return true;
         }
       }
+      // v2.38.0 多文本节点原位合句（Cookie 管理/Chrome 导入、敏感操作确认回执、储备重置可用计数与 MCP App 视图报错）
+      if (children.length === 2 && children.every(c => c.nodeType === Node.TEXT_NODE)) {
+        const c0 = children[0].nodeValue || '';
+        const c1 = children[1].nodeValue || '';
+        if (c1 === ':' || c1 === '') {
+          const receiptLabelMap = {
+            Action: '操作：',
+            App: '应用：',
+            Window: '窗口：',
+            Element: '元素：',
+            'Text to type': '输入文本：',
+            'Text to send': '发送文本：',
+            To: '收件方：',
+            Site: '站点：',
+          };
+          if (c1 === ':' && Object.prototype.hasOwnProperty.call(receiptLabelMap, c0)) {
+            setTextNodeValueIfChanged(children[0], receiptLabelMap[c0]);
+            setTextNodeValueIfChanged(children[1], '');
+            return true;
+          }
+          if (c1 === '' && /^(操作|应用|窗口|元素|输入文本|发送文本|收件方|站点)：$/.test(c0)) {
+            translatedNodes.set(children[0], c0);
+            translatedNodes.set(children[1], '');
+            return true;
+          }
+        }
+        if (/^\d+$/.test(c0.trim()) && (c1 === ' available' || c1 === ' 次可用')) {
+          translatedNodes.set(children[0], c0);
+          setTextNodeValueIfChanged(children[1], ' 次可用');
+          return true;
+        }
+        if (c0 === 'Could not load the app view: ' || c0 === '无法加载应用视图：') {
+          setTextNodeValueIfChanged(children[0], '无法加载应用视图：');
+          translatedNodes.set(children[1], c1);
+          return true;
+        }
+      }
+      if (children.length === 3 && children.every(c => c.nodeType === Node.TEXT_NODE)) {
+        const t0 = children[0].nodeValue || '';
+        const t1 = (children[1].nodeValue || '').trim();
+        const t2 = children[2].nodeValue || '';
+        if (
+          t1 &&
+          (t0 === "Couldn't delete cookies for " || t0 === '无法删除 ') &&
+          (t2 === '. Try again.' || t2 === ' 的 Cookie，请重试。')
+        ) {
+          setTextNodeValueIfChanged(children[0], '无法删除 ');
+          translatedNodes.set(children[1], children[1].nodeValue);
+          setTextNodeValueIfChanged(children[2], ' 的 Cookie，请重试。');
+          return true;
+        }
+        if (
+          (t0 === 'No sites match “' || t0 === 'No sites match "' || t0 === '没有匹配“') &&
+          (t2 === '”.' || t2 === '".' || t2 === '”的站点。')
+        ) {
+          setTextNodeValueIfChanged(children[0], '没有匹配“');
+          translatedNodes.set(children[1], children[1].nodeValue);
+          setTextNodeValueIfChanged(children[2], '”的站点。');
+          return true;
+        }
+        if (
+          t1 &&
+          (t0 === 'Import cookies from Chrome (' || t0 === '从 Chrome 导入 Cookie（') &&
+          (t2 === ')' || t2 === '）')
+        ) {
+          setTextNodeValueIfChanged(children[0], '从 Chrome 导入 Cookie（');
+          translatedNodes.set(children[1], children[1].nodeValue);
+          setTextNodeValueIfChanged(children[2], '）');
+          return true;
+        }
+        if (
+          t1 &&
+          (t0 === "Always isn't offered for " || t0 === 'Always isn’t offered for ' || t0 === '不为 ') &&
+          (t2 === ': it can reach your messages, files or the web.' || t2 === ' 提供“总是允许”选项：该应用可访问您的消息、文件或网页。')
+        ) {
+          setTextNodeValueIfChanged(children[0], '不为 ');
+          translatedNodes.set(children[1], children[1].nodeValue);
+          setTextNodeValueIfChanged(children[2], ' 提供“总是允许”选项：该应用可访问您的消息、文件或网页。');
+          return true;
+        }
+      }
+      if (children.length === 4 && children.every(c => c.nodeType === Node.TEXT_NODE)) {
+        const u0 = children[0].nodeValue || '';
+        const u1 = children[1].nodeValue || '';
+        const u2 = (children[2].nodeValue || '').trim();
+        const u3 = children[3].nodeValue || '';
+        if (
+          (u0 === "You're in control — the agent has stopped. Finish in" || u0 === '您已接管控制 — 智能体已停止。请在' || u0 === '您已接管控制 — 智能体已停止。请在 ') &&
+          (u1 === ' ' || u1 === '') &&
+          u2 &&
+          (u3 === ', then message the agent if you want it to continue.' || u3 === '中完成操作，如需智能体继续请发送消息告知。' || u3 === ' 中完成操作，如需智能体继续请发送消息告知。')
+        ) {
+          const isGenericApp = u2 === 'the app' || u2 === '该应用';
+          setTextNodeValueIfChanged(children[0], isGenericApp ? '您已接管控制 — 智能体已停止。请在' : '您已接管控制 — 智能体已停止。请在 ');
+          setTextNodeValueIfChanged(children[1], '');
+          if (isGenericApp) {
+            setTextNodeValueIfChanged(children[2], '该应用');
+          } else {
+            translatedNodes.set(children[2], children[2].nodeValue);
+          }
+          setTextNodeValueIfChanged(children[3], isGenericApp ? '中完成操作，如需智能体继续请发送消息告知。' : ' 中完成操作，如需智能体继续请发送消息告知。');
+          return true;
+        }
+        if (
+          u2 &&
+          (u0 === 'Could not load ' || u0 === '无法加载 ') &&
+          (children[1].nodeValue || '').trim() &&
+          ((children[2].nodeValue === ': ') || (children[2].nodeValue === '：'))
+        ) {
+          setTextNodeValueIfChanged(children[0], '无法加载 ');
+          translatedNodes.set(children[1], children[1].nodeValue);
+          setTextNodeValueIfChanged(children[2], '：');
+          translatedNodes.set(children[3], children[3].nodeValue);
+          return true;
+        }
+      }
+      if (children.length === 5 && children.every(c => c.nodeType === Node.TEXT_NODE)) {
+        const v0 = children[0].nodeValue || '';
+        const v1 = children[1].nodeValue || '';
+        const v2 = children[2].nodeValue || '';
+        const v3 = (children[3].nodeValue || '').trim();
+        const v4 = children[4].nodeValue || '';
+        if (
+          v3 &&
+          (v1 === ' ' || v1 === '') &&
+          (v2 === 'Open ' || v2 === '请打开 ' || v2 === '请打开') &&
+          (v4 === ' to approve or take over.' || v4 === ' 进行批准或接管。' || v4 === '进行批准或接管。')
+        ) {
+          const isGenericApp = v3 === 'the app' || v3 === '该应用';
+          setTextNodeValueIfChanged(children[0], translateString(v0));
+          setTextNodeValueIfChanged(children[1], '');
+          setTextNodeValueIfChanged(children[2], isGenericApp ? '请打开' : '请打开 ');
+          if (isGenericApp) {
+            setTextNodeValueIfChanged(children[3], '该应用');
+          } else {
+            translatedNodes.set(children[3], children[3].nodeValue);
+          }
+          setTextNodeValueIfChanged(children[4], isGenericApp ? '进行批准或接管。' : ' 进行批准或接管。');
+          return true;
+        }
+      }
       return false;
     }
 
@@ -13154,7 +14289,7 @@ if (!isRemoteWindow) {
     if (typeof window === 'undefined' || typeof Element === 'undefined' || window.__agySidebarDragFixInstalled) return;
     window.__agySidebarDragFixInstalled = true;
 
-    const NON_PROJECT_DROP_IDS = new Set(['all', 'main-section-header', 'pinned', 'section-coordinator', 'standalone']);
+    const NON_PROJECT_DROP_IDS = new Set(['all', 'main-section-header', 'pinned', 'section-coordinator', 'section-team-agents', 'standalone']);
 
     function isProjectSectionWrapper(el) {
       if (!el || typeof el.hasAttribute !== 'function' || !el.hasAttribute('data-sidebar-section-drop-id') || !el.hasAttribute('data-index')) {

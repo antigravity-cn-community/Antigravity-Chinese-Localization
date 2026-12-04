@@ -4,6 +4,25 @@ This document tracks all version releases, core architecture adaptations, and fe
 
 ---
 
+<a id="v2380-2026-12-04"></a>
+## v2.38.0 (2026-12-04) — Official v2.38.0 Sync: Chrome Cookie Import & Unified Approved Sites, Computer Use App Permissions & Sensitive Action Confirmation Cards, Banked Resets, Gemini API Keys & Workspace Trust
+
+### 1. Official v2.38.0 Main-Process Audit & Native Layer Sync
+- **File-by-File `app.asar` Verification**: Diffed all 205 non-`node_modules` files in the official `v2.38.0` `app.asar` against `v2.37.0` (23 added modules across `dist/chromeCookie*.js`, `dist/webviewCookieSites.js`, `dist/computer/appConsent.js`, `dist/computer/appPolicy*.js`, `dist/computer/computerTray.js`, `dist/computer/desktopTrayController.js`, `dist/computer/windowsComputerDriver.js`, `dist/computerActuator/parkedOps.js`, `dist/desktopHost/agentCursor.js`, `dist/desktopHost/appLock.js`; 42 modified modules; `0` changes in `node_modules/`) and synced cleanly into `extracted/`.
+- **Native Menu & Computer-Use Status Bar Tray Localization**: Added `Paste and Match Style` to `dist/menu.js` and `dist/ipcHandlers.js`, patched `configureEditMenu` for bilingual `Edit || 编辑` resilience, and localized native OS notifications and tray menu items in `dist/computer/computerTray.js` and `dist/computer/desktopTrayController.js` (`Stop all agents`, `Review in Hub`, `Deny && Stop`, `Needs confirmation / permission`, `You're in control`, `Working`) while preserving `TRAY_STOP_ALL_ID` and internal status enums.
+- **Version Baseline & Slim `app.asar.ready` Rebuild**: Bumped `localize.js` (`CURRENT_VERSION` / `RELEASE_VERSION`), `package.json`, `extracted/package.json`, `index.html`, and slim `app.asar.ready` to **`2.38.0`**; after pure-LF normalization and `--unpack-dir "**/chrome-devtools-mcp/**"` packaging, `app.asar.ready` weighs **`8,842,950` bytes (`8.43 MiB`)** with 201/201 `dist/*.js` modules syntax-verified and 0 patch skips.
+
+### 2. Web UI v2.38.0 Full Feature Coverage (+215 Zero-Duplicate Entries, +36 `$`-Safe Dynamic Rules, 9 React Multi-TextNode In-Place Rules)
+- **Chrome Cookie Import & Unified Browser Site Management**: Covered Chrome profile picker, site search, remote-debugging setup guidance (preserving inline `<code>chrome://inspect/#remote-debugging</code>`), per-site & batch cookie import/update notices, unified `Approved Sites` / `Site Access` / `Browser File Downloads` settings, and live-browser session restart banners.
+- **Computer Use App Permissions & Sensitive Action Confirmation Cards**: Localized Settings `Computer use: app permissions` & `Revoke all Always`, inline app-identity consent cards (`Always allow <app>` / `Never allow <app>`, verification timeout/refusal notices), and parked sensitive-action confirmation cards (verified receipt rows, crop alt text, `Take over myself` / `Deny & Stop`, manual takeover prompt, and `Stopped <N> agent(s)` notice bar).
+- **Banked Resets & Bring-Your-Own Gemini API Key**: Localized `Banked Resets` cards, expiry badges, 3-anchor React confirmation modals, and quota-restored banners, plus Google AI Studio `Gemini API Key` management, visibility toggles, key-suffix descriptions, and restart notices.
+- **Workspace Trust Restricted Mode, Remote Skill Folder Upload, Seasonal Touches & Voice Call Rating**: Localized untrusted-folder `Restricted Mode` modals, personal skill folder upload & `Replace Skill` confirmation modals (`Available Locally` / `Available in Remote`), holiday snow `Seasonal touches` / `Hide snow`, account privacy `Hide name and email`, `Rate call` voice feedback chips, `Personal Agents` / `Team Agents` sidebar sections (including `section-team-agents` drag-fix exclusion), automation conversation-reuse mode, and queued message delivery chips.
+
+### 3. End-to-End Verification
+- Dictionary expanded to **`5,683` keys (`0` duplicates, `0` case-insensitive value conflicts)**; added `tests/ticket-70-v2380-features.test.js` with **79/79 TDD test suites 100% ALL GREEN**.
+
+---
+
 <a id="v2370-2026-12-01"></a>
 ## v2.37.0 (2026-12-01) — Official v2.37.0 Sync: MCP App Views & Loading-Overlay Window Controls, Model Plan Prompts (Issue #110), Remote Automation Chat Cards & Reaction Popovers
 

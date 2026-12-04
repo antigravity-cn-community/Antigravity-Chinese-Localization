@@ -4,6 +4,25 @@
 
 ---
 
+<a id="v2380-2026-12-04"></a>
+## v2.38.0 (2026-12-04) — 全面适配官方 2.38.0 版本：Chrome Cookie 导入与统一站点管理、桌面操控应用权限与敏感操作确认卡片、储备重置、Gemini API 密钥及工作区信任汉化
+
+### 1. 官方 v2.38.0 主进程差异全量核验与原生层同步
+- **逐文件审计官方 `app.asar` 架构演进**：比对官方 `v2.38.0` 原版 `app.asar` 全部 205 个非 `node_modules` 文件（新增 23 个模块：`dist/chromeCookie*.js`、`dist/chromePaths.js`、`dist/chromeProfileGate.js`、`dist/siteSuffixes.js`、`dist/webviewCookieSites.js`、`dist/computer/appConsent.js`、`dist/computer/appPolicy*.js`、`dist/computer/appTiers.js`、`dist/computer/actuatorGrants.js`、`dist/computer/computerTray.js`、`dist/computer/desktopTrayController.js`、`dist/computer/windowsComputerDriver.js`、`dist/computerActuator/appAdmission.js`、`dist/computerActuator/axDiff.js`、`dist/computerActuator/parkedOps.js`、`dist/desktopHost/agentCursor.js`、`dist/desktopHost/appLock.js`；更新 42 个模块；`node_modules/` 零差异），完整同步至 `extracted/`。
+- **原生菜单与桌面操控状态栏托盘汉化**：在 `dist/menu.js` 与 `dist/ipcHandlers.js` 补齐 `Paste and Match Style`（`粘贴并匹配样式`）并为 `configureEditMenu` 补加 `Edit || 编辑` 双语兼容；新增 `dist/computer/computerTray.js` 与 `dist/computer/desktopTrayController.js` 原生通知及状态栏菜单汉化（`Stop all agents`、`Review in Hub`、`Deny && Stop`、`Needs confirmation / permission`、`You're in control`、`Working`），严格保持内部 `TRAY_STOP_ALL_ID` 与状态枚举不变。
+- **版本门禁与官方瘦身规格重编**：将 `localize.js`（`CURRENT_VERSION` / `RELEASE_VERSION`）、`package.json`、`extracted/package.json`、`index.html` 与瘦身版 `app.asar.ready` 统一升级至 **`2.38.0`**；经纯 LF 归一化与 `--unpack-dir "**/chrome-devtools-mcp/**"` 打包，`app.asar.ready` 体积为 **`8,842,950` 字节（`8.43 MiB`）**，主进程全部 201 个 `dist/*.js` 模块 0 语法错误、补丁 0 跳过。
+
+### 2. Web UI v2.38.0 全量新增特性覆盖（+215 条零重复静态词典、+36 组 `$`-安全动态规则、9 组 React 多文本节点原位合句）
+- **Chrome Cookie 导入与内置浏览器统一站点管理**：完整覆盖 Chrome 配置文件选择、站点搜索、远程调试开启指引（含 `chrome://inspect/#remote-debugging` 内联 `<code>` 组合句）、单站点/批量 Cookie 导入与刷新提示、以及统一「已批准的站点 / 站点访问权限 / 浏览器文件下载」管理页与浏览器重启状态横幅。
+- **桌面操控应用权限与敏感操作确认卡片 (`Computer use: app permissions` / `Sensitive action confirmation`)**：覆盖设置页应用级常驻权限列表与一键撤销、内联应用身份验证授权卡片（`Always allow <app>` / `Never allow <app>` / 验证超时与宿主提示）及敏感操作确认卡片（回执详情键值行、截图无障碍描述、`Take over myself` / `Deny & Stop`、手动接管横幅与停止全部智能体通知条）。
+- **储备重置 (`Banked Resets`) 与自带 Gemini API 密钥 (`API Keys`)**：汉化储备配额重置卡片、到期倒计时、确认弹窗（三锚点 React 组合句原位对齐）与配额恢复横幅，以及 Google AI Studio `Gemini API Key` 绑定、显隐切换、尾号提示与重启生效徽章。
+- **工作区信任受限模式、远程技能文件夹上传、节日雪花彩蛋与通话评价**：完整汉化不受信任文件夹 `Restricted Mode` 弹窗、个人技能文件夹上传与重名替换弹窗（`Replace Skill` / `Available Locally` / `Available in Remote`）、节日雪花彩蛋开关（`Seasonal touches` / `Hide snow`）、隐私开关（`Hide name and email`）、语音通话满意度评价卡片（`Rate call` 及正负向标签）、个人/团队智能体侧栏分组（含 `section-team-agents` 拖拽坐标保护）、自动化同对话续跑模式及消息排队投递状态。
+
+### 3. 全链路验证
+- 词典扩充至 **`5,683` 键 `0` 重复、`0` 大小写值冲突**；新增专项回归套件 `tests/ticket-70-v2380-features.test.js`，全工程 **79/79 组 TDD 自动化测试套件 100% ALL GREEN**。
+
+---
+
 <a id="v2370-2026-12-01"></a>
 ## v2.37.0 (2026-12-01) — 全面适配官方 2.37.0 版本：MCP App 视图与自定义窗口按钮同步、模型套餐提示（Issue #110）、远程自动化对话卡片与会话互动汉化
 

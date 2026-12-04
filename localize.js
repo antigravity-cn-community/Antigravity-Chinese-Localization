@@ -28,8 +28,8 @@ const {
   findAvailablePatch,
 } = require('./auto-restore');
 
-const CURRENT_VERSION = '2.37.0';
-const RELEASE_VERSION = '2.37.0'; // 补丁发版追踪号；CURRENT_VERSION 保持与目标客户端及 app.asar.ready 一致
+const CURRENT_VERSION = '2.38.0';
+const RELEASE_VERSION = '2.38.0'; // 补丁发版追踪号；CURRENT_VERSION 保持与目标客户端及 app.asar.ready 一致
 
 function compareVersions(v1, v2) {
   const parse = (v) => {
@@ -518,6 +518,8 @@ const menuTranslationMap = {
   'Cut': '剪切',
   'Copy': '复制',
   'Paste': '粘贴',
+  'Paste and Match Style': '粘贴并匹配样式',
+  'Paste And Match Style': '粘贴并匹配样式',
   'Select All': '全选',
   'Minimize': '最小化',
   'Close': '关闭',
@@ -732,6 +734,11 @@ function translateMenu(menuItem) {
   );
   replaceInFile(
     menuPath,
+    "const editSubmenu = appMenu.items?.find((item) => item.label === 'Edit')?.submenu;",
+    "const editSubmenu = appMenu.items?.find((item) => item.label === 'Edit' || item.label === '编辑')?.submenu;"
+  );
+  replaceInFile(
+    menuPath,
     "const viewMenuItem = appMenu.items?.find((item) => item.label === 'View');",
     "const viewMenuItem = appMenu.items?.find((item) => item.label === 'View' || item.label === '视图');"
   );
@@ -823,6 +830,8 @@ const contextMenuTranslationMap = {
   'Cut': '剪切',
   'Copy': '复制',
   'Paste': '粘贴',
+  'Paste and Match Style': '粘贴并匹配样式',
+  'Paste And Match Style': '粘贴并匹配样式',
   'Select All': '全选',
   'Undo': '撤销',
   'Redo': '重做',
@@ -2035,6 +2044,64 @@ function describeSshConfigProblem(file, { what, why, fix }) {
       `function overlayDisplayName(label) {
     return \`智能体：\${label === 'unnamed' ? '未命名' : label}\`;
 }`
+    );
+  }
+
+  // 25.1. Localize dist/computer/computerTray.js & desktopTrayController.js (v2.38.0 Computer Use 状态栏菜单与原生通知)
+  const computerTrayPath = path.join(targetExtractDir, 'dist', 'computer', 'computerTray.js');
+  if (fs.existsSync(computerTrayPath)) {
+    replaceInFile(
+      computerTrayPath,
+      `                title: row.status === 'needs_confirmation'
+                    ? 'An agent needs your confirmation'
+                    : 'An agent needs your permission',`,
+      `                title: row.status === 'needs_confirmation'
+                    ? '有智能体需要您的确认'
+                    : '有智能体需要您的权限授权',`
+    );
+  }
+
+  const desktopTrayControllerPath = path.join(targetExtractDir, 'dist', 'computer', 'desktopTrayController.js');
+  if (fs.existsSync(desktopTrayControllerPath)) {
+    replaceInFile(
+      desktopTrayControllerPath,
+      `const STATUS_TEXT = {
+    needs_confirmation: 'Needs confirmation',
+    needs_permission: 'Needs permission',
+    in_control: "You're in control",
+    working: 'Working',
+};`,
+      `const STATUS_TEXT = {
+    needs_confirmation: '需要确认',
+    needs_permission: '需要权限',
+    in_control: '您已接管控制',
+    working: '正在工作',
+};`
+    );
+    replaceInFile(
+      desktopTrayControllerPath,
+      "label: sanitizeTrayLabel(a.actor.label) || 'Agent',",
+      "label: sanitizeTrayLabel(a.actor.label) || '智能体',"
+    );
+    replaceInFile(
+      desktopTrayControllerPath,
+      "                label: 'Agent',",
+      "                label: '智能体',"
+    );
+    replaceInFile(
+      desktopTrayControllerPath,
+      "    items.push({ label: 'Review in Hub', click: () => a.review(r) });",
+      "    items.push({ label: '在主窗口中查看', click: () => a.review(r) });"
+    );
+    replaceInFile(
+      desktopTrayControllerPath,
+      "        label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop',",
+      "        label: r.status === 'needs_confirmation' ? '拒绝并停止' : '停止',"
+    );
+    replaceInFile(
+      desktopTrayControllerPath,
+      "        { id: exports.TRAY_STOP_ALL_ID, label: 'Stop all agents', click: () => a.stopAll() },",
+      "        { id: exports.TRAY_STOP_ALL_ID, label: '停止所有智能体', click: () => a.stopAll() },"
     );
   }
 
