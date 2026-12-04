@@ -2131,6 +2131,36 @@ function describeSshConfigProblem(file, { what, why, fix }) {
     }
   }
 
+  // Native tray labels and notifications introduced by Antigravity 2.38.
+  const trayText = {
+    "computer/desktopTrayController.js": {
+      "|| 'Agent'": "|| '智能体'",
+      "label: 'Agent'": "label: '智能体'",
+      "label: 'Review in Hub'": "label: '在控制中心查看'",
+      "? 'Deny && Stop' : 'Stop'": "? '拒绝并停止' : '停止'",
+      "label: 'Stop all agents'": "label: '停止所有智能体'"
+    },
+    "computer/computerTray.js": {
+      "? 'An agent needs your confirmation'": "? '有智能体需要你确认'",
+      ": 'An agent needs your permission'": ": '有智能体需要你授权'"
+    },
+    "main.js": {
+      "label: 'No agents running'": "label: '没有智能体在运行'",
+      "label: `Open ${electron_1.app.getName()}`": "label: `打开 ${electron_1.app.getName()}`",
+      "label: 'Quit'": "label: '退出'"
+    }
+  };
+  for (const [relativePath, replacements] of Object.entries(trayText)) {
+    const filePath = path.join(targetExtractDir, 'dist', relativePath);
+    if (!fs.existsSync(filePath)) continue;
+    const original = fs.readFileSync(filePath, 'utf8');
+    let translated = original;
+    for (const [source, target] of Object.entries(replacements)) {
+      translated = translated.replace(source, () => target);
+    }
+    if (translated !== original) fs.writeFileSync(filePath, translated, 'utf8');
+  }
+
   log('汉化修改注入完成！');
 }
 
