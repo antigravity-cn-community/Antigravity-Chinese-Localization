@@ -158,7 +158,7 @@ check(
     desktopTrayJs.includes("needs_permission: '需要授权'") &&
     desktopTrayJs.includes("in_control: '由您接管'") &&
     desktopTrayJs.includes("working: '正在处理'") &&
-    desktopTrayJs.includes("label: '在中心查看'") &&
+    desktopTrayJs.includes("label: '在 Antigravity 中查看'") &&
     desktopTrayJs.includes("label: r.status === 'needs_confirmation' ? '拒绝并停止' : '停止'") &&
     desktopTrayJs.includes("label: '停止全部智能体'") &&
     desktopTrayJs.includes("|| '智能体'"),
@@ -246,12 +246,12 @@ const staticCases = [
   ['Clear answers', '回答清晰'],
   ['Accurate', '回答准确'],
   ['Never used', '从未使用'],
-  ['Compacted since the last response; counts update after the next one.', '自上次回复后已压缩；计数将在下次回复后更新。'],
+  ['Compacted since the last response; counts update after the next one.', '上次回复后已压缩上下文，用量会在下次回复后更新。'],
   ['Skip (Esc), Skip All (Ctrl+Esc)', '跳过（Esc），全部跳过（Ctrl+Esc）'],
   ['Good voice call', '通话体验良好'],
   ['Bad voice call', '通话体验不佳'],
   ['Voice dictation error', '语音听写出错'],
-  ['Hide name and email', '隐藏姓名与邮箱'],
+  ['Hide name and email', '隐藏姓名和邮箱'],
   ['Seasonal touches', '节日氛围特效'],
   ['Hide snow', '隐藏飘雪'],
   ['The MCP App view crashed', 'MCP 应用视图已崩溃'],
@@ -332,7 +332,7 @@ const dynamicCases = [
   ['Organization: Acme Corp', '组织：Acme Corp'],
   ['12 users', '12 名用户'],
   ["Couldn't delete cookies for github.com. Try again.", '无法删除 github.com 的 Cookie，请重试。'],
-  ['No settings match “cookie”', '没有匹配“cookie”的设置'],
+  ['No settings match “cookie”', '未找到与“cookie”匹配的设置。'],
   ['Gemini daily limits', 'Gemini 每日限额'],
   ['Gemini 5h + 7d · Expires Dec 31 (5d left)', 'Gemini 5 小时 + 7 天 · Dec 31 过期（剩余 5 天）'],
   ['Could not load the app view: renderer crashed', '无法加载应用视图：renderer crashed'],
@@ -439,7 +439,7 @@ translateNode(chromeReq);
 check(
   '嵌套 <span><a> 浏览器子智能体 Chrome 提示合句',
   chromeReq.textContent,
-  '允许、询问或阻止智能体在浏览器中访问或直接读取的网站（与“常规 → 权限”共享同一列表）。浏览器子智能体需要启用 Google Chrome。'
+  '设置智能体在浏览器中访问或直接读取网站时，哪些可以放行、需要询问或应当拦截。这份列表与“通用 → 权限”共用。浏览器子智能体需要 Google Chrome。'
 );
 
 const skillRepl = mockEl('div', [
@@ -482,7 +482,7 @@ translateNode(sharedFooter);
 check(
   '站点访问权限共享列表页脚合句',
   sharedFooter.textContent,
-  '来自设置 → 常规 → 权限——此处的修改将同步更新唯一的共享列表。'
+  '从“设置 → 通用 → 权限”打开。在这里修改会同步到共用的网站列表。'
 );
 
 const btnPerm = mockEl('button', [], { 'aria-label': 'Permission for Slack' });

@@ -157,6 +157,22 @@
     );
   }
 
+  const settingsKeywords = new Map(Object.entries({
+    '主题': 'theme', '外观': 'appearance', '深色': 'dark', '浅色': 'light',
+    '模型': 'models', '配额': 'quota', '用量': 'usage', '点数': 'credits', 'AI 点数': 'credits',
+    '权限': 'permissions', '网络': 'network', '终端': 'terminal', '快捷键': 'shortcuts',
+    '通知': 'notifications', '语音': 'voice', '麦克风': 'microphone', '听写': 'dictation',
+    '音量': 'volume', '更新': 'updates', '浏览器': 'browser', '下载': 'downloads',
+    '隐私': 'hide name', '隐藏姓名和邮箱': 'hide name', '姓名': 'hide name',
+    '邮箱': 'hide name', '头像': 'hide name', '上下文': 'context', '上下文用量': 'context'
+  }));
+
+  function settingsSearchHint(query) {
+    const keyword = settingsKeywords.get(query.trim());
+    if (keyword) return '可试试英文关键词 ' + keyword + '。';
+    return /[\u3400-\u9fff]/.test(query) ? '可试试英文关键词。' : '';
+  }
+
   function translateString(text) {
     if (!text || typeof text !== 'string') return text;
     const trimmed = text.trim();
@@ -201,6 +217,14 @@
 
     // 4. 动态正则匹配管线（全部标准原生正则字面量，命中统一写入 stringCache）
 
+    if (trimmed.startsWith('No settings match ')) {
+      const raw = trimmed.slice('No settings match '.length);
+      const wrapped = (raw.startsWith('“') && raw.endsWith('”')) || (raw.length > 1 && raw.startsWith('"') && raw.endsWith('"'));
+      const query = wrapped ? raw.slice(1, -1) : raw;
+      const fixed = '未找到与“' + query + '”匹配的设置。' + settingsSearchHint(query);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
     const shortcutMatch = trimmed.match(/^(Add shortcut|Remove shortcut|Shortcut)(?:\s+(?!for(?:\s|$))(.{1,45}?))?\s+for\s+(.{1,140})$/);
     if (shortcutMatch) {
       const [, operation, keys, action] = shortcutMatch;
@@ -218,12 +242,12 @@
     // ===== 首页问候语（3 组模板 × 有/无用户名） =====
     if (/^(?:Hey|Welcome back|Good to see you)/i.test(trimmed)) {
       const greetingRules = [
-        [/^Hey there,\s*what should we build today\?$/i, () => '嘿，今天想构建点什么？'],
-        [/^Hey\s+(.+?),\s*what should we build today\?$/i, (n) => '嘿，' + n + '，今天想构建点什么？'],
-        [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, (n) => '欢迎回来，' + n + '。我们从哪里继续？'],
-        [/^Welcome back\.\s*Where should we pick up\?$/i, () => '欢迎回来。我们从哪里继续？'],
-        [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => '很高兴见到你，' + n + '。接下来做什么？'],
-        [/^Good to see you\.\s*What's next\?$/i, () => '很高兴见到你。接下来做什么？']
+        [/^Hey there,\s*what should we build today\?$/i, () => '今天想做点什么？'],
+        [/^Hey\s+(.+?),\s*what should we build today\?$/i, (n) => n + '，今天想做点什么？'],
+        [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, (n) => '欢迎回来，' + n + '。今天想从哪儿继续？'],
+        [/^Welcome back\.\s*Where should we pick up\?$/i, () => '欢迎回来。今天想从哪儿继续？'],
+        [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => n + '，接下来想做什么？'],
+        [/^Good to see you\.\s*What's next\?$/i, () => '接下来想做什么？']
       ];
       for (let gi = 0; gi < greetingRules.length; gi++) {
         if (greetingRules[gi][0].test(trimmed)) {
@@ -236,8 +260,8 @@
 
     // ===== 账号方案提示（Your Plan: xxx） =====
     if (/^Your Plan:\s*(.+)$/i.test(trimmed)) {
-      const planMap = { 'antigravity starter quota': 'Antigravity 入门配额' };
-      const fixed = trimmed.replace(/^Your Plan:\s*(.+)$/i, (_m, p) => '当前方案：' + (planMap[p.trim().toLowerCase()] || p));
+      const planMap = { 'antigravity starter quota': 'Antigravity 入门版配额' };
+      const fixed = trimmed.replace(/^Your Plan:\s*(.+)$/i, (_m, p) => '当前套餐：' + (planMap[p.trim().toLowerCase()] || p));
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -258,7 +282,7 @@
         });
         const parts = models.split(/\s+and\s+/i);
         const modelsCn = parts.length === 2 ? parts.join(' 与 ') : parts.join('、');
-        return modelsCn + ' 现已在付费 Pro 与 Ultra 方案中提供。自 ' + cn + '起，你当前方案将不再提供第三方模型访问。';
+        return modelsCn + ' 现已包含在 Pro 和 Ultra 付费套餐中。从 ' + cn + '起，当前套餐将无法使用第三方模型。';
       });
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -319,7 +343,7 @@
     }
 
     if (/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i, (_m, model) => model + ' 在你当前方案中不可用。');
+      const fixed = trimmed.replace(/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i, (_m, model) => '当前套餐不支持 ' + model + '。');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -407,14 +431,14 @@
 
       const overageMatch = rest.match(/(?:^|\s+)To continue using this model now,\s*enable AI Credit overages\.?$/i);
       if (overageMatch) {
-        overagePart = '若要立即继续使用此模型，请开启 AI 点数超限使用。';
+        overagePart = '要继续使用此模型，请开启“配额用尽后使用 AI 点数”。';
         rest = rest.slice(0, rest.length - overageMatch[0].length).trim();
       }
 
       if (rest) {
         const refreshMatch = rest.match(/^Your plan['’]s baseline quota will refresh on\s+(.+?)\.?$/i);
         if (refreshMatch) {
-          refreshPart = `您当前方案的基础配额将于 ${refreshMatch[1].trim()} 刷新。`;
+          refreshPart = `当前套餐的基础配额将于 ${refreshMatch[1].trim()} 刷新。`;
           rest = '';
         }
       }
@@ -1340,7 +1364,7 @@
     }
 
     if (/^Select model,\s*current:\s*(.+)$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^Select model,\s*current:\s*(.+)$/i, (_m, m) => '选择模型，当前为: ' + m);
+      const fixed = trimmed.replace(/^Select model,\s*current:\s*(.+)$/i, (_m, m) => '选择模型，当前为 ' + m);
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -1837,9 +1861,12 @@
       return replaceTrimmed(text, trimmed, fixed);
     }
 
-    if (/^Agent permissions preset selector, current: (.+)$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^Agent permissions preset selector, current: (.+)$/i,
-        (_m, v) => '智能体权限预设选择器，当前：' + v.replace(/Turbo(?:\s+mode)?/gi, (m) => /mode/i.test(m) ? '无限制模式' : '无限制'));
+    const presetSelector = trimmed.match(/^Agent permissions preset selector,\s*current:\s*(.+)$/i);
+    if (presetSelector) {
+      const name = presetSelector[1].trim();
+      const builtin = /^(auto|auto \(preview\)|default|turbo(?: mode)?|request review|custom|strict)$/i.test(name);
+      const label = builtin ? (lowerDictionary.get(name.toLowerCase()) || name) : name;
+      const fixed = '选择智能体权限预设，当前为' + (/^[\u3400-\u9fff]/.test(label) ? '' : ' ') + label;
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -2740,7 +2767,7 @@
     }
 
     if (/^(\d+)\s+threads?\s+open$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^(\d+)\s+threads?\s+open$/i, '$1 个线程进行中');
+      const fixed = trimmed.replace(/^(\d+)\s+threads?\s+open$/i, '已打开 $1 个讨论串');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -3137,7 +3164,7 @@
     }
 
     if (/^Forked from (.+)$/.test(trimmed)) {
-      const fixed = trimmed.replace(/^Forked from (.+)$/, (_m, src) => '分叉自 ' + src);
+      const fixed = trimmed.replace(/^Forked from (.+)$/, (_m, src) => '分支来源：' + src);
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -3557,7 +3584,7 @@
     if (/^Reply in thread to (.+)$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^Reply in thread to (.+)$/,
-        (_m, user) => '在线程中回复 ' + user
+        (_m, user) => '在讨论串中回复 ' + user
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -3650,7 +3677,7 @@
     if (/^Thread:\s*(.+)$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^Thread:\s*(.+)$/,
-        (_m, title) => '线程：' + title
+        (_m, title) => '讨论串：' + title
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -3659,7 +3686,7 @@
     if (/^(Thread|Topic)\s+(?=[A-Za-z0-9_#-]{1,64}$)(?=[A-Za-z0-9_#-]*[\d_#-])([A-Za-z0-9_#-]+)$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^(Thread|Topic)\s+([A-Za-z0-9_#-]{1,64})$/,
-        (_m, kind, id) => (kind === 'Thread' ? '线程 ' : '主题 ') + id
+        (_m, kind, id) => (kind === 'Thread' ? '讨论串 ' : '主题 ') + id
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -4158,15 +4185,15 @@
     // v2.37.0 与 Issue #110 动态规则（全部采用函数式替换以确保 $ 字符安全）
     const mAvailPlan = trimmed.match(/^Available on (paid )?([^.\r\n]{2,80}) plans?(?:(\.\s+Not included with your current plan\.?)|(\.))$/);
     if (mAvailPlan && (mAvailPlan[3] || mAvailPlan[1] || /\b(?:Google\s+AI|Pro|Ultra|Enterprise|Business|Team)\b/.test(mAvailPlan[2]))) {
-      const paidPrefix = mAvailPlan[1] ? '付费版 ' : ' ';
+      const planType = mAvailPlan[1] ? ' 付费套餐' : ' 套餐';
       const plansCn = mAvailPlan[2]
         .replace(/,\s+and\b/g, ' 和')
         .replace(/\band\b/g, '和')
         .replace(/,\s+or\b/g, ' 或')
         .replace(/\bor\b/g, '或');
       const fixed = mAvailPlan[3]
-        ? '仅适用于' + paidPrefix + plansCn + ' 套餐，当前套餐未包含。'
-        : '仅适用于' + paidPrefix + plansCn + ' 套餐。';
+        ? '此模型包含在 ' + plansCn + planType + '中。你当前的套餐不含此模型。'
+        : '此模型包含在 ' + plansCn + planType + '中。';
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -4183,7 +4210,7 @@
     if (/^You don['’]t have access to this ([^\r\n]{1,60}) link, so its title couldn['’]t be added\.$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^You don['’]t have access to this ([^\r\n]{1,60}) link, so its title couldn['’]t be added\.$/,
-        (_m, provider) => '你没有此 ' + provider + ' 链接的访问权限，因此无法添加其标题。'
+        (_m, provider) => '你没有访问此 ' + provider + ' 链接的权限，因此无法添加标题。'
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -4330,14 +4357,7 @@
       return replaceTrimmed(text, trimmed, fixed);
     }
 
-    if (/^Agent permissions preset selector, current:\s*(.+)$/.test(trimmed)) {
-      const fixed = trimmed.replace(
-        /^Agent permissions preset selector, current:\s*(.+)$/,
-        (_m, p) => '智能体权限预设选择器，当前：' + (dictionary[p.trim()] || p.trim())
-      );
-      cacheSet(trimmed, fixed);
-      return replaceTrimmed(text, trimmed, fixed);
-    }
+
 
     if (/^Agent permissions preset:\s*([^,\r\n]+),\s*(.+)$/.test(trimmed)) {
       const fixed = trimmed.replace(
@@ -5193,11 +5213,7 @@
       return replaceTrimmed(text, trimmed, fixed);
     }
 
-    if (/^No settings match [“"]?([^\r\n”"]{1,120})[”"]?$/.test(trimmed)) {
-      const fixed = trimmed.replace(/^No settings match [“"]?([^\r\n”"]{1,120})[”"]?$/, (_m, q) => '没有匹配“' + q + '”的设置');
-      cacheSet(trimmed, fixed);
-      return replaceTrimmed(text, trimmed, fixed);
-    }
+
 
     if (/^Gemini ([0-9a-z,\s-]{1,80}) limits?$/i.test(trimmed)) {
       const mWin = trimmed.match(/^Gemini ([0-9a-z,\s-]{1,80}) limits?$/i);
@@ -6380,6 +6396,17 @@
     if (shouldSkipNode(element)) return false;
     const children = Array.prototype.slice.call(element.childNodes);
     if (children.length < 2) return false;
+    if (element.tagName === 'P' && element.getAttribute?.('data-testid') === 'settings-search-empty' &&
+        children.length === 3 && children.every(child => child.nodeType === Node.TEXT_NODE)) {
+      const [prefix, query, suffix] = children;
+      if ((prefix.nodeValue === 'No settings match “' || prefix.nodeValue === '未找到与“') && suffix.nodeValue.startsWith('”')) {
+        setTextNodeValueIfChanged(prefix, '未找到与“');
+        // 搜索词是用户输入，即使恰好命中 UI 词典也须保留原文。
+        translatedNodes.set(query, query.nodeValue);
+        setTextNodeValueIfChanged(suffix, '”匹配的设置。' + settingsSearchHint(query.nodeValue));
+        return true;
+      }
+    }
 
     const slots = [];
     for (const child of children) {

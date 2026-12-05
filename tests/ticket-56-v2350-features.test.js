@@ -98,7 +98,7 @@ check(
     ipcJs.includes("'Return to Inbox': '移回收件箱'") &&
     ipcJs.includes("'Move to Project': '移动到项目'") &&
     ipcJs.includes("'Open with': '打开方式'") &&
-    ipcJs.includes("'For My Team': '团队共享'") &&
+    ipcJs.includes("'For My Team': '供我的团队使用'") &&
     ipcJs.includes('Not running|Sidecar disabled') &&
     menuJs.includes("'Resolve': '标为已解决'") &&
     menuJs.includes("'Application Menu': '应用菜单'"),
@@ -116,9 +116,9 @@ const staticChecks = [
   ['Inbox', '收件箱'],
   ['Inbox Mode', '收件箱模式'],
   ['Working Section', '“正在工作”分组'],
-  ['Keep running conversations in a separate Working section instead of in the Inbox.', '将正在运行的对话放在独立的“正在工作”分组中，而不是留在收件箱里。'],
-  ['Auto-Resolve', '自动解决'],
-  ['Move idle Inbox conversations to Resolved automatically after the selected time.', '在所选时间后自动将空闲的收件箱对话移至“已解决”。'],
+  ['Keep running conversations in a separate Working section instead of in the Inbox.', '将进行中的对话从收件箱移到单独的“正在工作”分组。'],
+  ['Auto-Resolve', '自动标为已解决'],
+  ['Move idle Inbox conversations to Resolved automatically after the selected time.', '收件箱中的对话闲置达到设定时长后，会自动移至“已解决”。'],
   ['Resolve', '标为已解决'],
   ['Resolved', '已解决'],
   ['Return to Inbox', '移回收件箱'],
@@ -158,8 +158,8 @@ const staticChecks = [
   ['English', '英语'],
   ['Japanese', '日语'],
   // 侧边提问升级、移动对话与打开方式
-  ['Continue as a New Conversation', '作为新对话继续'],
-  ['Continue as a new conversation', '作为新对话继续'],
+  ['Continue as a New Conversation', '在新对话中继续'],
+  ['Continue as a new conversation', '在新对话中继续'],
   ['Continue in Current Workspace', '在当前工作区继续'],
   ['Continue in Shared Workspace', '在共享工作区继续'],
   ['Continue in New Workspace', '在新工作区继续'],
@@ -186,10 +186,10 @@ const staticChecks = [
   ['Not running', '未运行'],
   ['Application Menu', '应用菜单'],
   // 远程智能体与 Orchestrator
-  ['For Me', '仅自己使用'],
+  ['For Me', '供我使用'],
   ['Personal agent running as you', '以你的身份运行的个人智能体'],
-  ['For My Team', '团队共享'],
-  ['Shared agent for your team', '面向团队的共享智能体'],
+  ['For My Team', '供我的团队使用'],
+  ['Shared agent for your team', '团队成员共用的智能体'],
   ['No agents', '暂无智能体'],
   ['What should this agent accomplish?', '希望此智能体完成什么目标？'],
   ["Couldn't create the agent. Try again.", '无法创建智能体，请重试。'],
@@ -200,8 +200,8 @@ const staticChecks = [
   ['Search by name or username', '按名称或用户名搜索'],
   ['No matching identities', '没有匹配的身份'],
   ['Default (Gemini Pro)', '默认（Gemini Pro）'],
-  ['Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.', '“默认”使用服务端托管路由与 Orchestrator 配额；“自定义”可为编排与执行固定指定具体模型。'],
-  ['Orchestrator model selection', 'Orchestrator 模型选择'],
+  ['Default uses server-managed routing and Orchestrator quota. Custom pins specific models for orchestration and execution.', '默认模式由服务器选择模型，使用 Orchestrator 的配额。自定义模式可以分别指定编排器模型和执行器模型。'],
+  ['Orchestrator model selection', '选择编排器模型'],
   // Onboarding 引导、授权码与 WIF SSO
   ['Get Anything Done with', '轻松搞定一切，尽在'],
   ["Let's tailor the experience for you. What best describes your work?", '让我们为你量身定制体验。以下哪项最符合你的工作？'],
@@ -225,10 +225,10 @@ const staticChecks = [
   ['We apologize for the inconvenience. Please try again later.', '很抱歉带来不便，请稍后再试。'],
   // 权限决策、MCP 表单、排队、Google Drive 与 CEL
   ['Permission decision', '权限决策'],
-  ['Yes, allow in this conversation', '是，在当前对话中允许'],
-  ['Yes, always allow in this project', '是，在此项目中始终允许'],
-  ['Yes, always allow', '是，始终允许'],
-  ['Yes, allow for this task', '是，本次任务允许'],
+  ['Yes, allow in this conversation', '在本次对话中允许'],
+  ['Yes, always allow in this project', '在此项目中始终允许'],
+  ['Yes, always allow', '始终允许'],
+  ['Yes, allow for this task', '在本次任务中允许'],
   ['Waiting for approval to grant administrator access', '正在等待批准授予管理员权限'],
   ['Needs your approval', '需要你的批准'],
   ['Type your own answer', '输入你自己的回答'],
@@ -296,7 +296,7 @@ const dynamicChecks = [
   ['Input must match ^[a-z]+$', '输入内容必须匹配 ^[a-z]+$'],
   ['Dismissed: Permission Check', '已关闭：Permission Check'],
   ['Dismiss: Permission Check', '关闭：Permission Check'],
-  ['Forked from Main Task', '分叉自 Main Task'],
+  ['Forked from Main Task', '分支来源：Main Task'],
   ['Open URL in system browser: https://example.com', '在系统浏览器中打开链接：https://example.com'],
   ['Required to save: target filter', '执行“保存”所需的条件：target filter'],
   ['Self (author)', '自身（author）'],
@@ -316,7 +316,7 @@ const dynamicChecks = [
   // PR #77 及其官方完整 AI 点数 / 配额用尽 / 超额使用多变体家族
   [
     "You need at least 10 AI Credits to send messages. To continue using Gemini 3.1 Pro now, purchase more AI Credits. Your plan's baseline quota will refresh on 2026/11/25 12:00:00.",
-    '发送消息至少需要 10 个 AI 点数。若要立即继续使用 Gemini 3.1 Pro，请购买更多 AI 点数。您当前方案的基础配额将于 2026/11/25 12:00:00 刷新。',
+    '发送消息至少需要 10 个 AI 点数。若要立即继续使用 Gemini 3.1 Pro，请购买更多 AI 点数。当前套餐的基础配额将于 2026/11/25 12:00:00 刷新。',
   ],
   [
     'You need more AI Credits to send messages. To continue using this model now, purchase more AI Credits.',
@@ -324,15 +324,15 @@ const dynamicChecks = [
   ],
   [
     "You need at least 5 AI Credits to send messages. To continue using Claude 4.5 Sonnet now, purchase more AI Credits. Your plan's baseline quota will refresh on Nov. 25, 2026, 2:30 p.m.. To continue using this model now, enable AI Credit overages.",
-    '发送消息至少需要 5 个 AI 点数。若要立即继续使用 Claude 4.5 Sonnet，请购买更多 AI 点数。您当前方案的基础配额将于 Nov. 25, 2026, 2:30 p.m. 刷新。若要立即继续使用此模型，请开启 AI 点数超限使用。',
+    '发送消息至少需要 5 个 AI 点数。若要立即继续使用 Claude 4.5 Sonnet，请购买更多 AI 点数。当前套餐的基础配额将于 Nov. 25, 2026, 2:30 p.m. 刷新。要继续使用此模型，请开启“配额用尽后使用 AI 点数”。',
   ],
   [
     "Your plan's baseline quota will refresh on 11/25/2026, 8:00:00 AM. To continue using this model now, enable AI Credit overages.",
-    '您当前方案的基础配额将于 11/25/2026, 8:00:00 AM 刷新。若要立即继续使用此模型，请开启 AI 点数超限使用。',
+    '当前套餐的基础配额将于 11/25/2026, 8:00:00 AM 刷新。要继续使用此模型，请开启“配额用尽后使用 AI 点数”。',
   ],
   [
     'To continue using this model now, enable AI Credit overages.',
-    '若要立即继续使用此模型，请开启 AI 点数超限使用。',
+    '要继续使用此模型，请开启“配额用尽后使用 AI 点数”。',
   ],
   [
     'Your quota for Gemini 3.1 Pro will reset on 2026/11/25 12:00:00. Switch to another available model to continue.',
@@ -369,7 +369,7 @@ const dynamicChecks = [
   ],
   [
     "You need at least 1,000 AI Credits to send messages. To continue using Gemini 3.1 Pro now, purchase more AI Credits. Your plan’s baseline quota will refresh on 2026/11/25 12:00:00.",
-    '发送消息至少需要 1,000 个 AI 点数。若要立即继续使用 Gemini 3.1 Pro，请购买更多 AI 点数。您当前方案的基础配额将于 2026/11/25 12:00:00 刷新。',
+    '发送消息至少需要 1,000 个 AI 点数。若要立即继续使用 Gemini 3.1 Pro，请购买更多 AI 点数。当前套餐的基础配额将于 2026/11/25 12:00:00 刷新。',
   ],
   [
     'Your quota for Gemini 3.1 Pro will reset on Nov. 25, 2026, 2:30 p.m.. Switch to another available model to continue.',
@@ -578,11 +578,11 @@ check(
   preloadJs.includes('收件箱模式') &&
     preloadJs.includes('听写语言') &&
     preloadJs.includes('确定将此对话移动到“') &&
-    preloadJs.includes('请开启 AI 点数超限使用。') &&
+    preloadJs.includes('请开启“配额用尽后使用 AI 点数”。') &&
     preloadJs.includes('MODEL_LEAVING_SUBJECT_RE') &&
     wizardPreloadJs.includes('收件箱模式') &&
     wizardPreloadJs.includes('WIF 配置') &&
-    wizardPreloadJs.includes('请开启 AI 点数超限使用。'),
+    wizardPreloadJs.includes('请开启“配额用尽后使用 AI 点数”。'),
   true
 );
 

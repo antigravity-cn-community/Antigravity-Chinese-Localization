@@ -81,7 +81,7 @@ assert.equal(custom.getAttribute('alt'), 'Architecture diagram — Settings');
 assert.equal(unrelated.getAttribute('alt'), 'Artifact image');
 assert.equal(draftImage.getAttribute('alt'), 'User uploaded media 3');
 assert.equal(codePreview.getAttribute('aria-label'), 'Open image preview');
-assert.equal(translateString('Open image preview'), 'Open image preview');
+assert.equal(translateString('Open image preview'), '打开图片预览');
 assert.equal(translateString('Orchestrator'), 'Orchestrator');
 assert.equal(translateString('Orchestrator Settings'), 'Orchestrator 设置');
 assert.equal(translateString('Orchestrator Model'), '编排器模型');

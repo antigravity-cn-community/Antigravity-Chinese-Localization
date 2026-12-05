@@ -519,7 +519,7 @@ const menuTranslationMap = {
   'Help': '帮助',
   'New Window': '新建窗口',
   'Docs': '使用文档',
-  'Toggle Developer Tools': '开发者工具',
+  'Toggle Developer Tools': '打开或关闭开发者工具',
   'Check for Updates': '检查更新',
   'Checking for Updates...': '正在检查更新...',
   'Downloading Update...': '正在下载更新...',
@@ -569,10 +569,10 @@ const menuTranslationMap = {
   'Split Conversation Vertically': '垂直分屏对话',
   'Split Conversation Horizontally': '水平分屏对话',
   'Equalize Split Panes': '均分分屏窗格',
-  'Fork': '派生',
-  'Fork Conversation': '派生对话',
+  'Fork': '创建分支',
+  'Fork Conversation': '创建对话分支',
   'Connect to WSL': '连接到 WSL',
-  'Reopen Locally': '本地重新打开',
+  'Reopen Locally': '在本地重新打开',
   'Automations': '自动化',
   'Automation': '自动化',
   'Give Feedback': '提供反馈',
@@ -699,7 +699,7 @@ const menuTranslationMap = {
   'Return to Inbox': '移回收件箱',
   'Inbox Mode': '收件箱模式',
   'Working Section': '“正在工作”分组',
-  'Auto-Resolve': '自动解决',
+  'Auto-Resolve': '自动标为已解决',
   'Subtitle': '副标题',
   'Move to Project': '移动到项目',
   'Move to Workspace': '移动到工作区',
@@ -707,7 +707,7 @@ const menuTranslationMap = {
   'New Workspace...': '新建工作区...',
   'Remove from Project': '从项目中移除',
   'Remove from Workspace': '从工作区中移除',
-  'Continue as a New Conversation': '作为新对话继续',
+  'Continue as a New Conversation': '在新对话中继续',
   'Continue in Current Workspace': '在当前工作区继续',
   'Continue in Shared Workspace': '在共享工作区继续',
   'Continue in New Workspace': '在新工作区继续',
@@ -721,8 +721,8 @@ const menuTranslationMap = {
   'PDF viewer': 'PDF 查看器',
   'System default app': '系统默认应用',
   'Application Menu': '应用菜单',
-  'For Me': '仅自己使用',
-  'For My Team': '团队共享',
+  'For Me': '供我使用',
+  'For My Team': '供我的团队使用',
 };
 function translateMenu(menuItem) {
   if (typeof menuItem.label === 'string' && Object.prototype.hasOwnProperty.call(menuTranslationMap, menuItem.label)) {
@@ -877,8 +877,8 @@ const contextMenuTranslationMap = {
 
   // 对话列表与分组右键菜单
   'New Conversation': '新建对话',
-  'Fork': '派生',
-  'Fork Conversation': '派生对话',
+  'Fork': '创建分支',
+  'Fork Conversation': '创建对话分支',
   'Rename': '重命名',
   'Rename Group': '重命名分组',
   'Move Up': '上移',
@@ -908,7 +908,7 @@ const contextMenuTranslationMap = {
   'Reveal in File Explorer': '在文件资源管理器中显示',
   'Reveal in Finder': '在访达中显示',
   'Open in Terminal': '在终端中打开',
-  'View Usage': '查看使用额度',
+  'View Usage': '查看用量',
   'Duplicate': '创建副本',
   'Archive': '归档',
   'Archive Conversation': '归档对话',
@@ -1050,7 +1050,7 @@ const contextMenuTranslationMap = {
   'Return to Inbox': '移回收件箱',
   'Inbox Mode': '收件箱模式',
   'Working Section': '“正在工作”分组',
-  'Auto-Resolve': '自动解决',
+  'Auto-Resolve': '自动标为已解决',
   'Subtitle': '副标题',
   'Move to Project': '移动到项目',
   'Move to Workspace': '移动到工作区',
@@ -1058,7 +1058,7 @@ const contextMenuTranslationMap = {
   'New Workspace...': '新建工作区...',
   'Remove from Project': '从项目中移除',
   'Remove from Workspace': '从工作区中移除',
-  'Continue as a New Conversation': '作为新对话继续',
+  'Continue as a New Conversation': '在新对话中继续',
   'Continue in Current Workspace': '在当前工作区继续',
   'Continue in Shared Workspace': '在共享工作区继续',
   'Continue in New Workspace': '在新工作区继续',
@@ -1072,8 +1072,8 @@ const contextMenuTranslationMap = {
   'PDF viewer': 'PDF 查看器',
   'System default app': '系统默认应用',
   'Application Menu': '应用菜单',
-  'For Me': '仅自己使用',
-  'For My Team': '团队共享',
+  'For Me': '供我使用',
+  'For My Team': '供我的团队使用',
 };
 function translateContextLabel(lbl) {
   if (!lbl) return '';
@@ -2110,6 +2110,14 @@ function describeSshConfigProblem(file, { what, why, fix }) {
       `                rootConversationId: '',
                 label: '智能体',`
     );
+    const legacyReviewAction = `    items.push({ label: '在中心查看', click: () => a.review(r) });`;
+    if (fs.readFileSync(desktopTrayCtrlPath, 'utf-8').includes(legacyReviewAction)) {
+      replaceInFile(
+        desktopTrayCtrlPath,
+        legacyReviewAction,
+        `    items.push({ label: '在 Antigravity 中查看', click: () => a.review(r) });`
+      );
+    }
     replaceInFile(
       desktopTrayCtrlPath,
       `    items.push({ label: 'Review in Hub', click: () => a.review(r) });
@@ -2118,7 +2126,7 @@ function describeSshConfigProblem(file, { what, why, fix }) {
         label: r.status === 'needs_confirmation' ? 'Deny && Stop' : 'Stop',
         click: () => a.stop(r.actorId),
     });`,
-      `    items.push({ label: '在中心查看', click: () => a.review(r) });
+      `    items.push({ label: '在 Antigravity 中查看', click: () => a.review(r) });
     items.push({
         // Escape '&' as '&&' for Electron Menu.buildFromTemplate accelerator mnemonic.
         label: r.status === 'needs_confirmation' ? '拒绝并停止' : '停止',

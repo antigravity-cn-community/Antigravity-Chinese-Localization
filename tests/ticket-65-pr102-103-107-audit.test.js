@@ -41,7 +41,7 @@ function check(desc, actual, expected) {
 
 // 1. PR #102 精选 41 条实机 UI 词条 + 幂等校验
 const curatedEntries = [
-  ['Ask anything', '随便问点什么'],
+  ['Ask anything', '输入问题或任务'],
   ['Virtual File Viewer', '虚拟文件查看器'],
   ['Image exceeds the 20 MB maximum size', '图片超过 20 MB 上限'],
   ['Maximum number of attachments reached', '已达附件数量上限'],
@@ -66,7 +66,7 @@ const curatedEntries = [
   ['Timed out waiting for commit message generation', '等待提交信息生成超时'],
   ['Failed to load diff.', '加载差异失败。'],
   ['File system provider not available', '文件系统提供程序不可用'],
-  ['Your quota for this model has been reached.', '已达到此模型的配额上限。'],
+  ['Your quota for this model has been reached.', '此模型的配额已用尽。'],
   ['Video attachment', '视频附件'],
   ['Credential storage is not available.', '凭据存储不可用。'],
   ['Process exited with an error', '进程因错误退出'],
@@ -108,12 +108,12 @@ check(
 check(
   '权限选择器动态正则 current: Turbo',
   translateString('Agent permissions preset selector, current: Turbo'),
-  '智能体权限预设选择器，当前：无限制'
+  '选择智能体权限预设，当前为无限制'
 );
 check(
   '权限选择器动态正则 current: Turbo mode',
   translateString('Agent permissions preset selector, current: Turbo mode'),
-  '智能体权限预设选择器，当前：无限制模式'
+  '选择智能体权限预设，当前为无限制模式'
 );
 check(
   '词典中不再残留“极速模式”旧译法',

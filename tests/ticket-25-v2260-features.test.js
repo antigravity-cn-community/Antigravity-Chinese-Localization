@@ -180,7 +180,7 @@ check('反馈 - Send Feedback', translate('Send Feedback'), '发送反馈');
 // PR #39 贡献吸收：动态模型组、带当前值的选择器与大小写 O(1) 索引校验
 check('动态正则 - Models within this group', translate('Models within this group: Claude Opus, Claude Sonnet'), '本组内的模型：Claude Opus, Claude Sonnet');
 check('动态正则 - Select project, current:', translate('Select project, current: Antigravity-Chinese'), '选择项目，当前：Antigravity-Chinese');
-check('动态正则 - Agent permissions preset selector, current:', translate('Agent permissions preset selector, current: Turbo'), '智能体权限预设选择器，当前：无限制');
+check('动态正则 - Agent permissions preset selector, current:', translate('Agent permissions preset selector, current: Turbo'), '选择智能体权限预设，当前为无限制');
 check('新版补充词条 - Select Environment', translate('Select Environment'), '选择环境');
 check('新版补充词条 - Open in Critique', translate('Open in Critique'), '在 Critique 中打开');
 check('新版补充词条 - Collapse queued messages', translate('Collapse queued messages'), '折叠排队消息');

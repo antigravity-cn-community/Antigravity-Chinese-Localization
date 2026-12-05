@@ -29,7 +29,7 @@ console.log('--- 1. Orchestrator 模式名保留与 Extra High (杜绝"极高高
 check('Orchestrator 模式名保持英文原生', translateString('Orchestrator'), 'Orchestrator');
 check('Orchestrator Settings 使用原生模式名', translateString('Orchestrator Settings'), 'Orchestrator 设置');
 check('Orchestrator Model 与执行器模型配对译为编排器模型 (Issue #126)', translateString('Orchestrator Model'), '编排器模型');
-check("The Orchestrator's own planner 使用原生模式名", translateString("The Orchestrator's own planner"), 'Orchestrator 自带规划器');
+check("The Orchestrator's own planner 使用原生模式名", translateString("The Orchestrator's own planner"), 'Orchestrator 内置的规划模型');
 check('Extra High 精确输出 极高（不拼出极高高）', translateString('Extra High'), '极高');
 check('Extra high 小写输出 极高（不拼出极高高）', translateString('Extra high'), '极高');
 check('Extra High · 1M 上下文窗口组合正常', translateString('Extra High · 1M context'), '极高 · 1M context');
@@ -37,12 +37,12 @@ check('Gemini 4 Neon Extra High 整体模型名保持原生', translateString('G
 
 console.log('\n--- 2. Issue #68 终端高危命令/沙箱跨区拦截与运行时权限弹窗家族 ---');
 const staticCases = [
-  ['Yes, allow this time', '是，仅本次允许'],
-  ['Yes, allow this download', '是，允许本次下载'],
-  ['Yes, save rule in this conversation', '是，在当前对话中保存规则'],
-  ['Yes, and always allow in this conversation', '是，并在当前对话中始终允许'],
-  ['Yes, save rule globally', '是，全局保存规则'],
-  ['Yes, and always allow', '是，并始终允许'],
+  ['Yes, allow this time', '仅允许这一次'],
+  ['Yes, allow this download', '允许本次下载'],
+  ['Yes, save rule in this conversation', '为本次对话保存规则'],
+  ['Yes, and always allow in this conversation', '在本次对话中始终允许'],
+  ['Yes, save rule globally', '保存为全局规则'],
+  ['Yes, and always allow', '始终允许'],
   ['No (tell the agent what to do instead)', '否（告诉智能体改为执行什么操作）'],
   ['(tell the agent what to do instead)', '（告诉智能体改为执行什么操作）'],
   ['Allow the browser agent to download a file?', '是否允许浏览器智能体下载文件？'],

@@ -78,6 +78,8 @@ const tests = [
   'ticket-68-glossary-alignment.test.js',
   'ticket-69-comprehensive-bug-hunt-fixes.test.js',
   'ticket-70-v2380-features.test.js',
+  'native-menu-wording-refresh.test.js',
+  'settings-search-and-preset.test.js',
   'v238-account-media-accessibility.test.js',
   'check-injection-syntax.js',
   'verify-ready-asar.js',

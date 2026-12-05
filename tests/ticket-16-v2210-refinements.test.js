@@ -98,7 +98,7 @@ assert.strictEqual(
 );
 assert.strictEqual(
   translate('Select model, current: Gemini 3.8 Flash High'),
-  '选择模型，当前为: Gemini 3.8 Flash High'
+  '选择模型，当前为 Gemini 3.8 Flash High'
 );
 assert.strictEqual(
   translate('Opens external link: https://github.com/liominsb'),
@@ -111,7 +111,7 @@ assert.strictEqual(
 assert.strictEqual(translate('Show All'), '显示全部');
 
 // 2.5 Models and plugin info
-assert.strictEqual(translate('View Usage'), '查看使用额度');
+assert.strictEqual(translate('View Usage'), '查看用量');
 assert.strictEqual(translate('Leaving Soon'), '即将下线');
 assert.strictEqual(translate('Notice'), '重要提示');
 assert.strictEqual(
@@ -187,7 +187,7 @@ const ipcPath = path.join(__dirname, '..', 'extracted', 'dist', 'ipcHandlers.js'
 assert.ok(fs.existsSync(ipcPath), 'extracted/dist/ipcHandlers.js must exist');
 const ipcCode = fs.readFileSync(ipcPath, 'utf-8');
 assert.ok(ipcCode.includes("'Project options': '项目选项'"), 'ipcHandlers must contain Project options');
-assert.ok(ipcCode.includes("'View Usage': '查看使用额度'"), 'ipcHandlers must contain View Usage');
+assert.ok(ipcCode.includes("'View Usage': '查看用量'"), 'ipcHandlers must contain View Usage');
 assert.ok(ipcCode.includes("'Duplicate': '创建副本'"), 'ipcHandlers must contain Duplicate');
 assert.ok(ipcCode.includes("'Archive': '归档'"), 'ipcHandlers must contain Archive');
 assert.ok(ipcCode.includes("'Clear History': '清除历史'"), 'ipcHandlers must contain Clear History');

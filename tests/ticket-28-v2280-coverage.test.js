@@ -110,7 +110,7 @@ const GROUPS = [
       ['Background Commands', '后台命令'],
       ['Background Task Output', '后台任务输出'],
       ['Admin escalation', '管理员提权'],
-      ['AI Credits Used to Generate Response', '生成回复已使用的 AI 点数'],
+      ['AI Credits Used to Generate Response', '本次回复消耗的 AI 点数'],
       ['GitHub Personal Access Token', 'GitHub 个人访问令牌']
     ]
   }

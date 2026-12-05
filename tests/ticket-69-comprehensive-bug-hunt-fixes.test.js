@@ -290,8 +290,8 @@ function mockEl(tag, children = [], attrs = {}, classes = []) {
     ['Tab', 'Tab'],
     ['Export Artifact', '导出产物'],
     ['Purchase Credits', '购买 AI 点数'],
-    ['Model Credits', '模型 AI 点数'],
-    ['Refresh quota and credits data', '刷新配额与点数数据'],
+    ['Model Credits', 'AI 点数'],
+    ['Refresh quota and credits data', '刷新配额和点数'],
     // v2.37.0 高频官方可见 UI 补全
     ['Gemini 2.5 Pro is no longer available. Runs use Gemini 3.1 Pro instead.', 'Gemini 2.5 Pro 已不可用，运行将改用 Gemini 3.1 Pro。'],
     ['You have 3 conversations in progress. Updating will interrupt them, and they will automatically resume once the update completes.', '您当前有 3 个对话正在进行中。更新将会暂时中断这些对话，并在更新完成后自动恢复。'],
