@@ -13379,6 +13379,156 @@ if (!isRemoteWindow) {
     return false;
   }
 
+  const FILE_PATH_BREADCRUMB_NAV_LABELS = new Set([
+    'file path breadcrumbs',
+    '文件路径面包屑'
+  ]);
+  const FALLBACK_FILE_ICON_LIGATURES = new Set([
+    'folder',
+    'description'
+  ]);
+
+  function hasSymbolsIconImg(rootEl) {
+    if (!rootEl || rootEl.nodeType !== Node.ELEMENT_NODE) return false;
+    const stack = [rootEl];
+    let visited = 0;
+    while (stack.length > 0 && visited < 8) {
+      const cur = stack.pop();
+      if (!cur || cur.nodeType !== Node.ELEMENT_NODE) continue;
+      visited++;
+      if ((cur.tagName || '').toUpperCase() === 'IMG' && cur.getAttribute) {
+        const src = cur.getAttribute('src') || '';
+        if (src.includes('/symbols-icons/') || src.includes('googlesymbols/ipy_notebook/')) {
+          return true;
+        }
+      }
+      if (cur.childNodes) {
+        for (let i = cur.childNodes.length - 1; i >= 0; i--) {
+          if (cur.childNodes[i] && cur.childNodes[i].nodeType === Node.ELEMENT_NODE) {
+            stack.push(cur.childNodes[i]);
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function isFileIconWrapperNode(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE || (el.tagName || '').toUpperCase() !== 'DIV') {
+      return false;
+    }
+    if (hasSymbolsIconImg(el)) {
+      return true;
+    }
+    if (
+      !el.classList ||
+      !el.classList.contains('shrink-0') ||
+      !el.classList.contains('h-4') ||
+      !el.classList.contains('w-4') ||
+      !el.childNodes
+    ) {
+      return false;
+    }
+    let fontIconChild = null;
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const ch = el.childNodes[i];
+      if (!ch) continue;
+      if (ch.nodeType === Node.TEXT_NODE) {
+        if ((ch.nodeValue || '').trim()) return false;
+      } else if (ch.nodeType === Node.ELEMENT_NODE) {
+        if (fontIconChild || !isFontIconElement(ch)) return false;
+        fontIconChild = ch;
+      }
+    }
+    if (!fontIconChild) return false;
+    const ligature = readElementTextNoReflow(fontIconChild).trim().toLowerCase();
+    return FALLBACK_FILE_ICON_LIGATURES.has(ligature);
+  }
+
+  // 文件树节点名称（用于侧栏文件树 tab-file-tree-sidebar、顶部吸顶目录行、面包屑文件/目录选择器弹窗）：
+  // 仅跳过紧邻 data-testid="file-tree-node-icon" 后的标签 <div>，保留右侧 file-tree-vcs-dot 的 title/aria-label 正常汉化
+  function isFileTreeNodeLabelSelf(cur) {
+    if (!cur || cur.nodeType !== Node.ELEMENT_NODE || (cur.tagName || '').toUpperCase() !== 'DIV') {
+      return false;
+    }
+    const prev = getPreviousElementSibling(cur);
+    return Boolean(prev && prev.getAttribute && prev.getAttribute('data-testid') === 'file-tree-node-icon');
+  }
+
+  // 目录视图（directoryView）条目名称：紧随 <JJ> 图标包裹容器后的 .whitespace-nowrap.truncate <div>
+  function isDirectoryViewItemLabelSelf(cur) {
+    if (!cur || cur.nodeType !== Node.ELEMENT_NODE || (cur.tagName || '').toUpperCase() !== 'DIV') {
+      return false;
+    }
+    if (!cur.classList || !cur.classList.contains('whitespace-nowrap') || !cur.classList.contains('truncate')) {
+      return false;
+    }
+    const prev = getPreviousElementSibling(cur);
+    return isFileIconWrapperNode(prev);
+  }
+
+  function isFilePathBreadcrumbNav(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE || (el.tagName || '').toUpperCase() !== 'NAV' || !el.getAttribute) {
+      return false;
+    }
+    const aria = (el.getAttribute('aria-label') || '').trim().toLowerCase();
+    return FILE_PATH_BREADCRUMB_NAV_LABELS.has(aria);
+  }
+
+  // 文件路径面包屑段（<nav aria-label="File path breadcrumbs"> 内带 data-uri 的段容器）：
+  // 放行 <nav> 本身 aria-label 汉化，仅跳过其内部各真实目录/文件名段
+  function isFilePathBreadcrumbSegmentSelf(cur) {
+    if (!cur || cur.nodeType !== Node.ELEMENT_NODE || !hasAttr(cur, 'data-uri')) {
+      return false;
+    }
+    let anc = cur.parentElement;
+    let hop = 0;
+    while (anc && anc !== document.body && hop < 4) {
+      if (isFilePathBreadcrumbNav(anc)) return true;
+      anc = anc.parentElement;
+      hop++;
+    }
+    return false;
+  }
+
+  // FileTitle（E2）中的相对目录路径（<Ntb>）与真实文件名：
+  // 仅当 <span data-testid="file-title-name"> 紧随 <JJ> symbols-icons <img> 时才保护文件名，避免误伤复用 E2 的产物标题（overrideLabel）
+  function isFileTitlePathOrNameSelf(cur) {
+    if (!cur || cur.nodeType !== Node.ELEMENT_NODE || !cur.parentElement || !hasAttr(cur.parentElement, 'data-file-uri')) {
+      return false;
+    }
+    const tag = (cur.tagName || '').toUpperCase();
+    if (tag === 'DIV') {
+      const prev = getPreviousElementSibling(cur);
+      return Boolean(prev && prev.getAttribute && prev.getAttribute('data-testid') === 'file-title-name');
+    }
+    if (tag === 'SPAN' && cur.getAttribute && cur.getAttribute('data-testid') === 'file-title-name') {
+      const prev = getPreviousElementSibling(cur);
+      return hasSymbolsIconImg(prev);
+    }
+    return false;
+  }
+
+  function isProtectedFileOrDirectorySelf(cur) {
+    return (
+      isFileTreeNodeLabelSelf(cur) ||
+      isDirectoryViewItemLabelSelf(cur) ||
+      isFilePathBreadcrumbSegmentSelf(cur) ||
+      isFileTitlePathOrNameSelf(cur)
+    );
+  }
+
+  function isProtectedFileOrDirectoryElement(el) {
+    let cur = el;
+    let depth = 0;
+    while (cur && cur !== document.body && depth < 5) {
+      if (isProtectedFileOrDirectorySelf(cur)) return true;
+      cur = cur.parentElement;
+      depth++;
+    }
+    return false;
+  }
+
   // 仅判断当前元素自身（供 isNonComposerProtectedSelf 在外层祖先遍历中 O(1) 调用，避免 O(D^2) 嵌套爬树）
   function isProtectedProjectNameSelf(el) {
     return (
@@ -13536,7 +13686,7 @@ if (!isRemoteWindow) {
 
     // 其他项目名展示位（对话悬浮卡片/副标题/搜索结果的 data-project-glyph 紧邻标签、设置页侧栏项目列表与详情大标题、顶部项目面包屑）：
     // 同样在 isActionPill 与 skipCache 之前瞬时拦截，防止 Developer/Run/Done 等项目名被误译
-    if (isProtectedProjectNameElement(element)) {
+    if (isProtectedProjectNameElement(element) || isProtectedFileOrDirectoryElement(element)) {
       return true;
     }
 
@@ -14437,7 +14587,7 @@ if (!isRemoteWindow) {
     if (CODE_OR_LITERAL_TAGS.has(curTag) || curTag === 'SCRIPT' || curTag === 'STYLE' || curTag === 'NOSCRIPT' || isFontIconElement(cur) || isSwarmProtectedElement(cur) || isProtectedMarkdownElement(cur)) {
       return true;
     }
-    if (isUserProjectHeader(cur) || isProtectedProjectNameSelf(cur)) {
+    if (isUserProjectHeader(cur) || isProtectedProjectNameSelf(cur) || isProtectedFileOrDirectorySelf(cur)) {
       return true;
     }
     if (cur.getAttribute && (
