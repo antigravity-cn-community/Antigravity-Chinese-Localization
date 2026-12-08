@@ -1938,8 +1938,8 @@
       return replaceTrimmed(text, trimmed, fixed);
     }
 
-    if (/^Version\s+(\d+.*)$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^Version\s+(\d+.*)$/i, (_m, v) => '版本 ' + v);
+    if (/^Version\s+(v?\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?(?:\s*\([0-9A-Za-z._+-]+\))?)$/i.test(trimmed)) {
+      const fixed = trimmed.replace(/^Version\s+(v?\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?(?:\s*\([0-9A-Za-z._+-]+\))?)$/i, (_m, v) => '版本 ' + v);
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -8020,6 +8020,19 @@
     return false;
   }
 
+  const COMBINED_SENTENCE_CONTAINER_BLOCK_ROLES = new Set([
+    'menu', 'menubar', 'group', 'listbox', 'tablist', 'radiogroup', 'toolbar', 'tree', 'grid', 'list'
+  ]);
+  const COMBINED_SENTENCE_NON_INLINE_TAGS = new Set([
+    'DIV', 'P', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+    'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'NAV', 'ASIDE', 'MAIN',
+    'TR', 'TD', 'TH', 'DT', 'DD', 'BLOCKQUOTE', 'FORM', 'FIELDSET', 'HR'
+  ]);
+  const COMBINED_SENTENCE_NON_INLINE_ROLES = new Set([
+    'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'tab',
+    'treeitem', 'listitem', 'separator', 'presentation', 'group', 'menu', 'row', 'cell', 'gridcell'
+  ]);
+
   // 组合句翻译兜底（支持原英文锚点与已翻译内联锚点双向定位，不增删任何 Element 节点）
   function tryCombinedSentenceTranslation(element) {
     if (!element || element.nodeType !== Node.ELEMENT_NODE) return false;
@@ -8512,6 +8525,19 @@
         }
       }
       return false;
+    }
+
+    // 锚点拼句仅用于“非空文本节点 + 内联锚点元素”混排句；纯元素兄弟列表（如菜单分组 <div>Version 2.39.0</div><div role="menuitem">Check for Updates</div>
+    // 或并排 <span> 堆栈）与块级/列表项容器绝不应无缝拼接走整句/前缀正则，避免将未命中的兄弟项写入 translatedNodes 导致永久漏翻
+    if (!slots.some(s => s.type === 'text')) return false;
+    const containerRole = element.getAttribute ? (element.getAttribute('role') || '').trim().toLowerCase() : '';
+    if (containerRole && COMBINED_SENTENCE_CONTAINER_BLOCK_ROLES.has(containerRole)) return false;
+    for (let i = 0; i < anchors.length; i++) {
+      const anchorEl = anchors[i].node;
+      const anchorTag = (anchorEl.tagName || '').toUpperCase();
+      if (COMBINED_SENTENCE_NON_INLINE_TAGS.has(anchorTag)) return false;
+      const anchorRole = anchorEl.getAttribute ? (anchorEl.getAttribute('role') || '').trim().toLowerCase() : '';
+      if (anchorRole && COMBINED_SENTENCE_NON_INLINE_ROLES.has(anchorRole)) return false;
     }
 
     let fullText = '';

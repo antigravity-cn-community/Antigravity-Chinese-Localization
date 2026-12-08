@@ -94,6 +94,9 @@ function mockEl(tagName, children = [], attrs = {}, classes = []) {
       }
       return null;
     },
+    get firstChild() {
+      return this.childNodes[0] || null;
+    },
     get textContent() {
       return this.childNodes.map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('');
     },
@@ -320,6 +323,53 @@ for (const [en, zh] of dynamicCases) {
 check('词典不再保留冗余 Select Sidebar Item 1', !Object.prototype.hasOwnProperty.call(dictionary, 'Select Sidebar Item 1'), true);
 check('词典不再保留小写重复键 Cloud conversation', !Object.prototype.hasOwnProperty.call(dictionary, 'Cloud conversation'), true);
 check('词典不再残留已移除的 Plugins Options 与 Enable macOS Permissions', !Object.prototype.hasOwnProperty.call(dictionary, 'Plugins Options') && !Object.prototype.hasOwnProperty.call(dictionary, 'Enable macOS Permissions'), true);
+
+// ---------------------------------------------------------------------------
+// 7. 左上角 Logo 菜单（app-logo-menu）与纯元素兄弟列表防 tryCombinedSentenceTranslation 误拼毒化
+// ---------------------------------------------------------------------------
+{
+  // 真实 Chromium 下 child.firstChild 存在，复现 <div role="group"><div role="presentation">Version 2.39.0</div><div role="menuitem">Check for Updates</div></div>
+  const versionItem = mockEl('div', [mockText('Version 2.39.0')], { role: 'presentation' });
+  const checkUpdatesItem = mockEl('div', [mockText('Check for Updates')], { role: 'menuitem', tabindex: '-1' }, ['agy-overlay-item']);
+  const updateGroup = mockEl('div', [versionItem, checkUpdatesItem], { role: 'group' }, ['flex', 'flex-col', 'gap-px']);
+  const fileTrigger = mockEl('div', [mockEl('span', [mockText('File')])], { role: 'menuitem', 'data-testid': 'app-logo-menu-file-trigger' });
+  const zoomTrigger = mockEl('div', [mockEl('span', [mockText('Zoom')])], { role: 'menuitem', 'data-testid': 'app-logo-menu-zoom-trigger' });
+  const topGroup = mockEl('div', [fileTrigger, zoomTrigger], { role: 'group' });
+  const logoMenu = mockEl('div', [topGroup, updateGroup], { role: 'menu', 'data-testid': 'app-logo-menu' });
+
+  check('app-logo-menu 底部分组不触发 tryCombinedSentenceTranslation 拼句', tryCombinedSentenceTranslation(updateGroup), false);
+  translateNode(logoMenu);
+  check('app-logo-menu File 翻译正确', fileTrigger.textContent, '文件');
+  check('app-logo-menu Zoom 翻译正确', zoomTrigger.textContent, '缩放');
+  check('app-logo-menu Version 2.39.0 翻译正确', versionItem.textContent, '版本 2.39.0');
+  check('app-logo-menu Check for Updates 不再被误标跳过并正常译为 检查更新', checkUpdatesItem.textContent, '检查更新');
+
+  // 其他同类纯元素兄弟堆栈（Your Plan / Updated / Project 前缀后紧跟另一独立元素）
+  const planStack = mockEl('div', [
+    mockEl('div', [mockText('Your Plan: Pro')]),
+    mockEl('div', [mockText('Manage Subscription')]),
+  ]);
+  check('Your Plan 兄弟 div 堆栈不触发组合句误拼', tryCombinedSentenceTranslation(planStack), false);
+  translateNode(planStack);
+  check('Your Plan 兄弟 div 堆栈首项翻译', planStack.childNodes[0].textContent, '当前方案：Pro');
+  check('Your Plan 兄弟 div 堆栈次项 Manage Subscription 正常翻译', planStack.childNodes[1].textContent, '管理订阅计划');
+
+  const spanPair = mockEl('div', [
+    mockEl('span', [mockText('Project: Demo')]),
+    mockEl('span', [mockText('Settings')]),
+  ]);
+  check('无文本节点的纯双 span 兄弟不触发组合句误拼', tryCombinedSentenceTranslation(spanPair), false);
+  translateNode(spanPair);
+  check('纯双 span 兄弟首项翻译', spanPair.childNodes[0].textContent, '项目：Demo');
+  check('纯双 span 兄弟次项 Settings 正常翻译', spanPair.childNodes[1].textContent, '设置');
+
+  // 收紧 Version 正则：放行真实版本号（含预发布/构建号/括号标签），拒绝拼接英文短语
+  check('Version 2.39.0 合法版本号命中', translateString('Version 2.39.0'), '版本 2.39.0');
+  check('Version 1.0.0-beta.1+build 合法版本号命中', translateString('Version 1.0.0-beta.1+build'), '版本 1.0.0-beta.1+build');
+  check('Version 2.39.0 (12345) 带括号构建号命中', translateString('Version 2.39.0 (12345)'), '版本 2.39.0 (12345)');
+  check('Version 2.39.0Check for Updates 拼接串不再误命中', translateString('Version 2.39.0Check for Updates'), 'Version 2.39.0Check for Updates');
+  check('Version 2.0 introduces new features 散文句不再误命中', translateString('Version 2.0 introduces new features'), 'Version 2.0 introduces new features');
+}
 
 console.log(`\n=== Ticket-73 测试汇总: ${passed}/${total} 通过 ===`);
 if (passed !== total) {
