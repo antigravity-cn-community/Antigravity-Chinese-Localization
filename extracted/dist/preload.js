@@ -7672,7 +7672,33 @@ if (!isRemoteWindow) {
     "A few things to know.": "使用前需要了解的几点说明。",
     "Google Doc · PRD": "Google 文档 · PRD",
     "Google Doc · Design Doc": "Google 文档 · 设计文档",
-    "Google Sheet": "Google 表格"
+    "Google Sheet": "Google 表格",
+    "to exit": "退出",
+    "Intended primarily for previewing local development servers (e.g.,": "主要用于预览本地开发服务器 (例如",
+    "Many external websites (such as Google Search, GitHub, or Wikipedia) restrict iframe embedding via": "许多外部网站（如 Google 搜索、GitHub 或维基百科）会限制 iframe 嵌入，方式包括",
+    "or": "或",
+    ". If a page fails to load, use the": "。如果页面无法加载，请点击地址栏中的",
+    "icon in the URL bar.": "图标。",
+    "Attackers might be trying to steal your information from": "攻击者可能会试图从",
+    "(for example, passwords, messages, or credit cards).": "窃取您的信息（例如密码、消息或信用卡信息）。",
+    ". It is not visible in the agent's sandbox and is shared across all your projects.": "。它在智能体的沙盒中不可见，并在您的所有项目间共享。",
+    "Long pages like this one will be broken down into outlines and read as needed. Read more at our": "像这样的长页面会被拆分为大纲并按需读取。详情请参阅我们的",
+    "Target Tools:": "目标工具：",
+    "Requesting your permission in Terminal:": "请求您授权在终端中运行：",
+    "Requesting your permission to open URL:": "请求您授权打开以下网址：",
+    "Project General": "项目通用",
+    "This page says": "此网页显示",
+    "An embedded page on this page says": "此网页上的嵌入式网页显示",
+    "System UI": "系统字体",
+    "Approved": "已批准",
+    "Requested changes": "已要求修改",
+    "Directory not shown": "无法显示目录",
+    "Canceled edit to": "已取消编辑",
+    "Canceled creation of": "已取消创建",
+    "Canceled deletion of": "已取消删除",
+    "Canceled bookmark of": "已取消添加书签",
+    "Toggles:": "切换：",
+    "Inserts:": "插入："
 };
 
   const coreWords = {
@@ -8738,6 +8764,27 @@ if (!isRemoteWindow) {
     // ===== 自动化调度、分步向导与侧边提问动态保障（已修复全部单反斜杠漏转义） =====
     if (/^Step\s+(\d+)\s+of\s+(\d+)$/i.test(trimmed)) {
       const fixed = trimmed.replace(/^Step\s+(\d+)\s+of\s+(\d+)$/i, '第 $1 步，共 $2 步');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
+    // ===== 侧边提问来源标签（可见文本与 aria-label："… . Show in main conversation"）=====
+    if (/^Started (?:from|during) /.test(trimmed)) {
+      const m = trimmed.match(/^Started (from|during) (?:“(.+)”|the (main|subagent) conversation)(?:\. Show in (main|subagent) conversation)?$/);
+      if (m) {
+        const convo = k => (k === 'subagent' ? '子智能体对话' : '主对话');
+        const target = m[2] !== undefined ? '“' + m[2] + '”' : convo(m[3]);
+        let fixed = m[1] === 'during' ? '发起于' + target + '进行期间' : '发起自' + target;
+        if (m[4]) fixed += '。在' + convo(m[4]) + '中显示';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }
+
+    // ===== 内置浏览器 JS 对话框标题："<origin> says" / "An embedded page at <origin> says" =====
+    if (/ says$/.test(trimmed) && /^(?:An embedded page at )?https?:\/\/[^\s]+ says$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^An embedded page at (https?:\/\/[^\s]+) says$/, '$1 上的嵌入式网页显示')
+        .replace(/^(https?:\/\/[^\s]+) says$/, '$1 显示');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }

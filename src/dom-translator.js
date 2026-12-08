@@ -951,6 +951,27 @@
       return replaceTrimmed(text, trimmed, fixed);
     }
 
+    // ===== 侧边提问来源标签（可见文本与 aria-label："… . Show in main conversation"）=====
+    if (/^Started (?:from|during) /.test(trimmed)) {
+      const m = trimmed.match(/^Started (from|during) (?:“(.+)”|the (main|subagent) conversation)(?:\. Show in (main|subagent) conversation)?$/);
+      if (m) {
+        const convo = k => (k === 'subagent' ? '子智能体对话' : '主对话');
+        const target = m[2] !== undefined ? '“' + m[2] + '”' : convo(m[3]);
+        let fixed = m[1] === 'during' ? '发起于' + target + '进行期间' : '发起自' + target;
+        if (m[4]) fixed += '。在' + convo(m[4]) + '中显示';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }
+
+    // ===== 内置浏览器 JS 对话框标题："<origin> says" / "An embedded page at <origin> says" =====
+    if (/ says$/.test(trimmed) && /^(?:An embedded page at )?https?:\/\/[^\s]+ says$/.test(trimmed)) {
+      const fixed = trimmed.replace(/^An embedded page at (https?:\/\/[^\s]+) says$/, '$1 上的嵌入式网页显示')
+        .replace(/^(https?:\/\/[^\s]+) says$/, '$1 显示');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }
+
     if (/^Edit side question title:\s*(.+)$/i.test(trimmed)) {
       const fixed = trimmed.replace(/^Edit side question title:\s*(.+)$/i, (_m, t) => '编辑侧边提问标题：' + t.trim());
       cacheSet(trimmed, fixed);
