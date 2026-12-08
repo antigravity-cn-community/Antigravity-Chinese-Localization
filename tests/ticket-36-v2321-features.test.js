@@ -77,7 +77,7 @@ check('disconnectedPage.js 包含 关闭 按钮汉化', disconnectedSource.inclu
 check('sshPrompts.js 包含 再次提示密码 提示文本汉化', sshPromptsSource.includes("再次提示：上一次输入的密码或凭据可能不正确。"), true);
 check('sshPrompts.js 包含 内容过长 校验提示汉化', sshPromptsSource.includes("内容过长。"), true);
 check('sshPrompts.js 包含 取消/继续 按钮文本汉化', />取消<\/button><button id="continue"[^>]*>继续<\/button>/.test(sshPromptsSource), true);
-check('sshPrompts.js 包含 请轻触你的安全密钥 交互提示汉化', sshPromptsSource.includes("请轻触你的安全密钥"), true);
+check('sshPrompts.js 包含 请轻触您的安全密钥 交互提示汉化', sshPromptsSource.includes("请轻触您的安全密钥"), true);
 check('sshPrompts.js 包含 是/否 对话框按钮汉化', sshPromptsSource.includes("['是', '否']"), true);
 
 check('sshPrompts / sshPromptPreload 包含 主机询问 标签汉化', sshPromptPreloadSource.includes("${label} 询问：") || sshPromptsSource.includes("来自 ${who} 的询问"), true);
@@ -146,7 +146,7 @@ check('app.asar.ready 包含 停止 SSH 服务端', asarSource.includes('停止 
 check('app.asar.ready 包含 选择 SSH 配置文件', asarSource.includes('选择 SSH 配置文件'), true);
 check('app.asar.ready 包含 已断开连接', asarSource.includes('已断开连接'), true);
 check('app.asar.ready 包含 正在重新连接…', asarSource.includes('正在重新连接…'), true);
-check('app.asar.ready 包含 请轻触你的安全密钥', asarSource.includes('请轻触你的安全密钥'), true);
+check('app.asar.ready 包含 请轻触您的安全密钥', asarSource.includes('请轻触您的安全密钥'), true);
 check('app.asar.ready 包含 浏览器设置副标题汉化', asarSource.includes('配置内置浏览器、链接打开方式以及浏览器子智能体偏好设置。'), true);
 check('app.asar.ready 包含 项目设置副标题汉化', asarSource.includes('管理项目文件夹与设置。'), true);
 check('app.asar.ready 包含 对话名称 映射', asarSource.includes('对话名称'), true);

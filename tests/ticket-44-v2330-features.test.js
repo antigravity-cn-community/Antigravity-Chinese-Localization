@@ -288,7 +288,7 @@ check('源码安全审查弹窗标题与警示正文', [
 // Step Plan & Setup Routine & Remote SSH & Regression Guards
 check('步骤计划卡片进度: Plan, 2 of 5 steps done', translateString('Plan, 2 of 5 steps done'), '计划：已完成 2 / 5 步');
 check('步骤计划失败摘要: 2/5 steps · 1 failed. Show plan', translateString('2/5 steps · 1 failed. Show plan'), '2/5 步 · 1 失败。显示计划');
-check('Remote SSH 登录归属动态提示', translateString("You're signing in on devbox. Your sign-in stays on that machine."), '你正在 devbox 上登录。登录状态将保存在该机器上。');
+check('Remote SSH 登录归属动态提示', translateString("You're signing in on devbox. Your sign-in stays on that machine."), '您正在 devbox 上登录。登录状态将保存在该机器上。');
 check('顶配 Google AI Ultra 订阅状态说明汉化', translateString('You are subscribed to the best Google AI plan.'), '您已订阅最高等级的 Google AI 计划。');
 check('账户页 Your Plan 动态等级名称汉化', translateString('Your Plan: Google AI Ultra'), '您的计划：Google AI Ultra');
 check('Orchestrator (Carbon) 悬浮说明气泡汉化', translateString('Carbon that may offload routine steps to Hydrogen. Same Carbon-level quality, fewer tokens used.'), '由 Carbon 主导，可将常规步骤分流至 Hydrogen 执行。保持 Carbon 级输出质量，消耗更少 Token。');

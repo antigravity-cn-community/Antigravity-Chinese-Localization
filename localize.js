@@ -1266,12 +1266,12 @@ function translateContextLabel(lbl) {
   if (fs.existsSync(cableV2Path)) {
     replaceInFile(cableV2Path, '<title>Passkeys</title>', '<title>通行密钥</title>');
     replaceInFile(cableV2Path, '<h1 class="sheet-title">Passkeys</h1>', '<h1 class="sheet-title">通行密钥</h1>');
-    replaceInFile(cableV2Path, '<p class="mechanism-header">Use your phone or tablet</p>', '<p class="mechanism-header">使用你的手机或平板</p>');
+    replaceInFile(cableV2Path, '<p class="mechanism-header">Use your phone or tablet</p>', '<p class="mechanism-header">使用您的手机或平板</p>');
     replaceInFile(cableV2Path, '<p id="status" class="mechanism-desc">Scan this QR code with the camera on the device that has your passkey for ${safeRpId}</p>', '<p id="status" class="mechanism-desc">用存有 ${safeRpId} 通行密钥的设备相机扫描此二维码</p>');
     replaceInFile(cableV2Path, '<button type="button" class="cancel-btn" onclick="window.close()">Cancel</button>', '<button type="button" class="cancel-btn" onclick="window.close()">取消</button>');
     replaceInFile(cableV2Path, "title: 'Passkeys',", "title: '通行密钥',");
-    replaceInFile(cableV2Path, "modal?.updateStatus('Connecting to your device…');", "modal?.updateStatus('正在连接你的设备…');");
-    replaceInFile(cableV2Path, "modal?.updateStatus('Verify on your device to continue…');", "modal?.updateStatus('请在你的设备上验证以继续…');");
+    replaceInFile(cableV2Path, "modal?.updateStatus('Connecting to your device…');", "modal?.updateStatus('正在连接您的设备…');");
+    replaceInFile(cableV2Path, "modal?.updateStatus('Verify on your device to continue…');", "modal?.updateStatus('请在您的设备上验证以继续…');");
   }
 
   // 10. Localize dist/updater.js (Update Notifications, Dialogs & macOS Menu State Machine)
@@ -1487,7 +1487,7 @@ exports.updateActions = {
   // 15. Localize dist/remote/sshPrompts.js (Remote SSH 凭据、主机指纹与安全密钥弹窗)
   const sshPromptsPath = path.join(targetExtractDir, 'dist', 'remote', 'sshPrompts.js');
   if (fs.existsSync(sshPromptsPath)) {
-    replaceInFile(sshPromptsPath, "const TOUCH_TITLE = 'Touch your security key';", "const TOUCH_TITLE = '请轻触你的安全密钥';");
+    replaceInFile(sshPromptsPath, "const TOUCH_TITLE = 'Touch your security key';", "const TOUCH_TITLE = '请轻触您的安全密钥';");
     replaceInFile(sshPromptsPath, "(who) => (isAccount(who) ? ['Password', who] : undefined),", "(who) => (isAccount(who) ? ['密码', who] : undefined),");
     replaceInFile(sshPromptsPath, "(who) => (isAccount(who) ? ['Current password', who] : undefined),", "(who) => (isAccount(who) ? ['当前密码', who] : undefined),");
     replaceInFile(sshPromptsPath, "(who) => (isAccount(who) ? ['New password', who] : undefined),", "(who) => (isAccount(who) ? ['新密码', who] : undefined),");

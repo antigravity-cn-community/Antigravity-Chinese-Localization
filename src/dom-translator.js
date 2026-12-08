@@ -368,8 +368,8 @@
         [/^Hey\s+(.+?),\s*what should we build today\?$/i, (n) => '嘿，' + n + '，今天想构建点什么？'],
         [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, (n) => '欢迎回来，' + n + '。我们从哪里继续？'],
         [/^Welcome back\.\s*Where should we pick up\?$/i, () => '欢迎回来。我们从哪里继续？'],
-        [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => '很高兴见到你，' + n + '。接下来做什么？'],
-        [/^Good to see you\.\s*What's next\?$/i, () => '很高兴见到你。接下来做什么？']
+        [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => '很高兴见到您，' + n + '。接下来做什么？'],
+        [/^Good to see you\.\s*What's next\?$/i, () => '很高兴见到您。接下来做什么？']
       ];
       for (let gi = 0; gi < greetingRules.length; gi++) {
         if (greetingRules[gi][0].test(trimmed)) {
@@ -404,7 +404,7 @@
         });
         const parts = models.split(/\s+and\s+/i);
         const modelsCn = parts.length === 2 ? parts.join(' 与 ') : parts.join('、');
-        return modelsCn + ' 现已在付费 Pro 与 Ultra 方案中提供。自 ' + cn + '起，你当前方案将不再提供第三方模型访问。';
+        return modelsCn + ' 现已在付费 Pro 与 Ultra 方案中提供。自 ' + cn + '起，您当前方案将不再提供第三方模型访问。';
       });
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -465,7 +465,7 @@
     }
 
     if (/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i, (_m, model) => model + ' 在你当前方案中不可用。');
+      const fixed = trimmed.replace(/^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i, (_m, model) => model + ' 在您当前方案中不可用。');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -734,7 +734,7 @@
     }
 
     if (/^Google does not control the availability or functionality of third party developer tools\..*found here:\s*$/i.test(trimmed)) {
-      const fixed = 'Google 不控制第三方开发者工具的可用性或功能。连接到你的 Antigravity 实例的第三方开发者工具数据可能会与 Google 共享。Google 将根据 Google 隐私权政策保护此类数据，详情请参阅：';
+      const fixed = 'Google 不控制第三方开发者工具的可用性或功能。连接到您的 Antigravity 实例的第三方开发者工具数据可能会与 Google 共享。Google 将根据 Google 隐私权政策保护此类数据，详情请参阅：';
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -1098,7 +1098,7 @@
     }
 
     if (/^The first (.+) tool call opens a browser window to authorize your workspace[.。]?$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^The first (.+) tool call opens a browser window to authorize your workspace[.。]?$/i, '首次调用 $1 工具时会打开浏览器窗口以授权你的工作区。');
+      const fixed = trimmed.replace(/^The first (.+) tool call opens a browser window to authorize your workspace[.。]?$/i, '首次调用 $1 工具时会打开浏览器窗口以授权您的工作区。');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -1521,7 +1521,7 @@
       /^Sign-ins to (.+?) are kept in the cloud with your account\.?(?:\s+(Other credentials stay on this machine\.?))?(?:\s+(Credentials are only sent to the domains listed\.?))?$/i
     );
     if (cloudSignInsMatch) {
-      let fixed = '登录到 ' + cloudSignInsMatch[1] + ' 的凭据将随你的账户保存在云端。';
+      let fixed = '登录到 ' + cloudSignInsMatch[1] + ' 的凭据将随您的账户保存在云端。';
       if (cloudSignInsMatch[2]) fixed += '其他凭据仅保存在本机。';
       if (cloudSignInsMatch[3]) fixed += '凭据只会发送到下方列出的域名。';
       cacheSet(trimmed, fixed);
@@ -2277,7 +2277,7 @@
 
     // Remote SSH 新增登录归属、连接通知与远程 Chrome 调试引导
     if (/^You're signing in on\s+(.+?)\.\s*Your sign-in stays on that machine\.?$/i.test(trimmed)) {
-      const fixed = trimmed.replace(/^You're signing in on\s+(.+?)\.\s*Your sign-in stays on that machine\.?$/i, '你正在 $1 上登录。登录状态将保存在该机器上。');
+      const fixed = trimmed.replace(/^You're signing in on\s+(.+?)\.\s*Your sign-in stays on that machine\.?$/i, '您正在 $1 上登录。登录状态将保存在该机器上。');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -2354,9 +2354,9 @@
       const scopeProseStarter = /^(?:configure|enable|disable|change|update|reset|set|use|keep|edit|select|choose|check|override|follow|apply|increase|decrease|adjust|modify|save|clear|delete|remove|find|see|try|need|want|make|too|no|not|all|any|some|each|every|your|this|that|the|an?|our|their|his|her|its)\b/i;
       let scopeCn = '';
       if (scopeKey === 'Your This Computer') {
-        scopeCn = '沿用你在「本机」的设置';
+        scopeCn = '沿用您在「本机」的设置';
       } else if (scopeKey === 'Your Remote') {
-        scopeCn = '沿用你在「远程」的设置';
+        scopeCn = '沿用您在「远程」的设置';
       } else if (scopeKey && !scopeCommon.test(scopeKey)) {
         const hasCjk = /[\u4e00-\u9fa5]/.test(scopeKey);
         const isSingleToken = !/\s/.test(scopeKey);
@@ -2942,7 +2942,7 @@
       const fixed = trimmed.replace(/^(\d+)\s+(stuck|needs?\s+you|in\s+review|active)$/i, (_m, n, kind) => {
         const lk = kind.toLowerCase();
         if (lk === 'stuck') return n + ' 项卡住';
-        if (lk.startsWith('need')) return n + ' 项需要你处理';
+        if (lk.startsWith('need')) return n + ' 项需要您处理';
         if (lk === 'in review') return n + ' 项审核中';
         return n + ' 项活跃';
       });
@@ -3106,7 +3106,7 @@
     if (/^Coordinator\s+·\s+(\d+)\s+of\s+(\d+)\s+done(?:\s+·\s+Needs you)?$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^Coordinator\s+·\s+(\d+)\s+of\s+(\d+)\s+done(\s+·\s+Needs you)?$/,
-        (_m, d, t, needs) => '协调器 · 已完成 ' + d + ' / ' + t + (needs ? ' · 需要你处理' : '')
+        (_m, d, t, needs) => '协调器 · 已完成 ' + d + ' / ' + t + (needs ? ' · 需要您处理' : '')
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -3215,7 +3215,7 @@
     }
 
     if (/^(\d+) waiting on you$/.test(trimmed)) {
-      const fixed = trimmed.replace(/^(\d+) waiting on you$/, (_m, n) => n + ' 项正在等待你处理');
+      const fixed = trimmed.replace(/^(\d+) waiting on you$/, (_m, n) => n + ' 项正在等待您处理');
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -3699,7 +3699,7 @@
     if (/^(\d+)\s+agents?\s+(?:is|are)\s+working quietly in the background\. Anything that needs your input will show up here\.$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^(\d+)\s+agents?\s+(?:is|are)\s+working quietly in the background\. Anything that needs your input will show up here\.$/,
-        (_m, n) => n + ' 个智能体正在后台静默运行。任何需要你确认的内容都会显示在这里。'
+        (_m, n) => n + ' 个智能体正在后台静默运行。任何需要您确认的内容都会显示在这里。'
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -3759,7 +3759,7 @@
       };
       const fixed = trimmed.replace(
         /^You reacted with (.+)$/,
-        (_m, emoji) => '你添加了回应 ' + (reactNameMap[emoji] || emoji)
+        (_m, emoji) => '您添加了回应 ' + (reactNameMap[emoji] || emoji)
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -3786,19 +3786,19 @@
           actorsCn = actorsCn.replace(/^(\d+) people$/, (_pm, n) => n + ' 人');
         } else if (/^(.+),\s+and (\d+) others?$/.test(actorsCn)) {
           actorsCn = actorsCn.replace(/^(.+),\s+and (\d+) others?$/, (_pm, names, n) =>
-            names.replace(/^You\b/, '你').replace(/,\s+/g, '、') + ' 以及其他 ' + n + ' 人'
+            names.replace(/^You\b/, '您').replace(/,\s+/g, '、') + ' 以及其他 ' + n + ' 人'
           );
         } else if (/^(.+) and (\d+) others?$/.test(actorsCn)) {
           actorsCn = actorsCn.replace(/^(.+) and (\d+) others?$/, (_pm, name, n) =>
-            name.replace(/^You\b/, '你') + ' 以及其他 ' + n + ' 人'
+            name.replace(/^You\b/, '您') + ' 以及其他 ' + n + ' 人'
           );
         } else if (/^(.+),\s+and (.+)$/.test(actorsCn)) {
           actorsCn = actorsCn.replace(/^(.+),\s+and (.+)$/, (_pm, names, last) =>
-            names.replace(/^You\b/, '你').replace(/,\s+/g, '、') + ' 和 ' + last
+            names.replace(/^You\b/, '您').replace(/,\s+/g, '、') + ' 和 ' + last
           );
         } else if (/^(.+) and (.+)$/.test(actorsCn)) {
           actorsCn = actorsCn.replace(/^(.+) and (.+)$/, (_pm, first, second) =>
-            first.replace(/^You\b/, '你') + ' 和 ' + second
+            first.replace(/^You\b/, '您') + ' 和 ' + second
           );
         }
         const fixed = actorsCn + (/[\u4e00-\u9fa5]$/.test(actorsCn) ? '' : ' ') + '添加了回应 ' + reactEmoji;
@@ -3810,7 +3810,7 @@
     if (/^(.+?) \((\d+)\), click to remove your reaction$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^(.+?) \((\d+)\), click to remove your reaction$/,
-        (_m, emoji, count) => emoji + ' (' + count + ')，点击移除你的回应'
+        (_m, emoji, count) => emoji + ' (' + count + ')，点击移除您的回应'
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -4000,7 +4000,7 @@
         /^This deletes (\d+) call recordings? \(([^)]+)\)(?: from your machine\. You can['’]t undo this\.| and cannot be undone\.)$/,
         (_m, n, size) =>
           trimmed.includes('from your machine.')
-            ? '此操作将从你的设备中删除 ' + n + ' 条通话录音（' + size + '），且无法撤销。'
+            ? '此操作将从您的设备中删除 ' + n + ' 条通话录音（' + size + '），且无法撤销。'
             : '此操作将删除 ' + n + ' 条通话录音（' + size + '），且无法撤销。'
       );
       cacheSet(trimmed, fixed);
@@ -4217,7 +4217,7 @@
     if (/^(\d+)\s+needing your input$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^(\d+)\s+needing your input$/,
-        (_m, n) => n + ' 项需要你处理'
+        (_m, n) => n + ' 项需要您处理'
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -4370,7 +4370,7 @@
     if (/^You don['’]t have access to this ([^\r\n]{1,60}) link, so its title couldn['’]t be added\.$/.test(trimmed)) {
       const fixed = trimmed.replace(
         /^You don['’]t have access to this ([^\r\n]{1,60}) link, so its title couldn['’]t be added\.$/,
-        (_m, provider) => '你没有此 ' + provider + ' 链接的访问权限，因此无法添加其标题。'
+        (_m, provider) => '您没有此 ' + provider + ' 链接的访问权限，因此无法添加其标题。'
       );
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
@@ -4441,14 +4441,14 @@
 
     const mOthersMulti = trimmed.match(/^([^\r\n]{1,160}),\s+and (\d+) others?$/);
     if (mOthersMulti && !/[:/\\]|\.[a-z0-9]{1,6}\b/i.test(mOthersMulti[1])) {
-      const fixed = mOthersMulti[1].replace(/^You\b/, '你').replace(/,\s+/g, '、') + ' 以及其他 ' + mOthersMulti[2] + ' 人';
+      const fixed = mOthersMulti[1].replace(/^You\b/, '您').replace(/,\s+/g, '、') + ' 以及其他 ' + mOthersMulti[2] + ' 人';
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
 
     const mOthersSingle = trimmed.match(/^([^\r\n,]{1,80}) and (\d+) others?$/);
     if (mOthersSingle && !/[:/\\]|\.[a-z0-9]{1,6}\b/i.test(mOthersSingle[1])) {
-      const fixed = mOthersSingle[1].replace(/^You\b/, '你') + ' 以及其他 ' + mOthersSingle[2] + ' 人';
+      const fixed = mOthersSingle[1].replace(/^You\b/, '您') + ' 以及其他 ' + mOthersSingle[2] + ' 人';
       cacheSet(trimmed, fixed);
       return replaceTrimmed(text, trimmed, fixed);
     }
@@ -7913,23 +7913,23 @@
       return changed;
     }
 
-    // 2) 「为你优化」正文：… influence what {Antigravity} says.
+    // 2) 「为您优化」正文：… influence what {Antigravity} says.
     if (kids.length === 3 &&
         kids[0].nodeType === Node.TEXT_NODE && kids[1].nodeType === Node.TEXT_NODE && kids[2].nodeType === Node.TEXT_NODE &&
         /^Customize your experience across the agent/.test(kids[0].nodeValue || '') &&
         (kids[1].nodeValue || '').trim() === 'Antigravity') {
-      setTextNodeValueIfChanged(kids[0], '在设置与市场中按你的偏好定制智能体、插件与产品的体验。我们不会向你展示广告，也不会让广告主影响 ');
+      setTextNodeValueIfChanged(kids[0], '在设置与市场中按您的偏好定制智能体、插件与产品的体验。我们不会向您展示广告，也不会让广告主影响 ');
       translatedNodes.set(kids[1], kids[1].nodeValue);
       setTextNodeValueIfChanged(kids[2], ' 的表述。');
       return true;
     }
 
-    // 3) 「掌控权在你」正文：{Antigravity}’s agents are powerful…
+    // 3) 「掌控权在您」正文：{Antigravity}’s agents are powerful…
     if (kids.length === 2 && kids[0].nodeType === Node.TEXT_NODE && kids[1].nodeType === Node.TEXT_NODE &&
         (kids[0].nodeValue || '').trim() === 'Antigravity' &&
         /^[\u2019']s agents are powerful/.test((kids[1].nodeValue || '').trim())) {
       translatedNodes.set(kids[0], kids[0].nodeValue);
-      setTextNodeValueIfChanged(kids[1], ' 的智能体能力强大，能帮你比以往更快更好地完成大量工作，但仍请务必核实智能体执行的操作。');
+      setTextNodeValueIfChanged(kids[1], ' 的智能体能力强大，能帮您比以往更快更好地完成大量工作，但仍请务必核实智能体执行的操作。');
       return true;
     }
 
