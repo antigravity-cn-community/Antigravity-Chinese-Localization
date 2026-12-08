@@ -860,3 +860,37 @@ test('invalid githubToken chars are ignored and expired 401 token retries anonym
   assert.equal(fallbackRes.body.source, 'web-fallback');
   assert.equal(fallbackRes.body.releases[0].tag, 'v2.41.0');
 });
+
+test('a failed download never leaves app.asar.ready.part behind, even when opening it is slow', async t => {
+  // Reproduces the flaky macOS CI failure deterministically: the staging file's
+  // open() is still pending when the response dies. On Node 20, pipeline()
+  // rejects before the destroyed write stream closes, so without waiting for
+  // 'close' the file is created after cleanup has already run.
+  const rawFs = require('fs');
+  const realOpen = rawFs.open;
+  rawFs.open = function (file, ...rest) {
+    if (String(file).endsWith('app.asar.ready.part')) {
+      setTimeout(() => realOpen.call(rawFs, file, ...rest), 300);
+      return undefined;
+    }
+    return realOpen.call(rawFs, file, ...rest);
+  };
+  t.after(() => { rawFs.open = realOpen; });
+  const bytes = Buffer.from('expected payload');
+  const release = makeRelease(309, bytes);
+  const f = await fixture(t, (req, res) => {
+    if (req.url.startsWith(API)) return json(res, release);
+    res.writeHead(200, { 'Content-Length': bytes.length });
+    res.write(bytes.subarray(0, 3));
+    setTimeout(() => res.destroy(), 10);
+  });
+  assert.equal((await f.call('/api/release-download', 'POST', { releaseId: 309 })).status, 202);
+  const state = await f.waitFor(value => value.status === 'failed');
+  assert.equal(state.path, '');
+  // Give a late open() more than enough time to land if cleanup did not wait for it.
+  await new Promise(resolve => setTimeout(resolve, 600));
+  const root = path.join(f.workspaceDir, 'downloads');
+  for (const directory of await fs.readdir(root)) {
+    assert.deepEqual(await fs.readdir(path.join(root, directory)), []);
+  }
+});

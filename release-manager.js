@@ -38,6 +38,18 @@ function fail(message, statusCode = 502) {
   return error;
 }
 
+// Node 20's stream.pipeline can reject before a destroyed fs.WriteStream has
+// finished its pending open(). The file would then be created after our
+// cleanup already ran, leaving a stray app.asar.ready.part behind. Waiting for
+// 'close' guarantees the file exists (or never will) before we unlink it.
+function waitForStreamClose(stream) {
+  if (!stream || stream.closed) return Promise.resolve();
+  return new Promise(resolve => {
+    stream.once('close', resolve);
+    if (!stream.destroyed) stream.destroy();
+  });
+}
+
 function normalizeGithubToken(value) {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
@@ -926,9 +938,11 @@ function createReleaseManager({
             callback(null, chunk);
           }
         });
+        const output = fs.createWriteStream(partPath, { flags: 'wx' });
         try {
-          await pipeline(response, meter, fs.createWriteStream(partPath, { flags: 'wx' }));
+          await pipeline(response, meter, output);
         } catch (pipeError) {
+          await waitForStreamClose(output);
           if (response && response._agAbortError) throw response._agAbortError;
           throw pipeError;
         }
