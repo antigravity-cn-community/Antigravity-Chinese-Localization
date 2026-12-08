@@ -1535,6 +1535,10 @@ function renderHeroAndStatus() {
       actions.append(btnLaunch, btnSwitch);
     }
   }
+
+  if (data.isInstalled && data.isForeignPatched) {
+    $('#hero-desc').textContent = '注意：当前 app.asar 已被其他汉化补丁修改，并非官方英文原版。安装时不会把它当作原版备份；如需还原英文，请重新安装官方客户端。';
+  }
 }
 
 /* Status Polling & Updates */

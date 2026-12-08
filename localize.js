@@ -22,6 +22,8 @@ const {
 } = require('./src/http-security');
 const {
   isLocalizedAsar,
+  isForeignPatchedAsar,
+  isNonOfficialAsar,
   checkClientStatus,
   executeAutoRestore,
   findAvailablePatch,
@@ -2374,7 +2376,9 @@ async function runLocalizationWorkflow(appDir) {
       }
     };
     const clientVer = readAsarPackageVersion(asarPath);
-    if (!fs.existsSync(backupPath)) {
+    if (isForeignPatchedAsar(asarPath)) {
+      log('警告：当前 app.asar 已被其他汉化补丁修改，不是官方原版，已跳过备份以避免污染官方原版备份。如需还原英文，请重新安装官方客户端。');
+    } else if (!fs.existsSync(backupPath)) {
       if (isLocalizedAsar(asarPath)) {
         log('提示：当前系统 app.asar 已包含汉化代码，跳过自动备份以避免污染官方原版备份。');
       } else {
@@ -2382,7 +2386,7 @@ async function runLocalizationWorkflow(appDir) {
         writeBackupAtomically();
         log('安全备份创建成功：' + backupPath);
       }
-    } else if (isLocalizedAsar(backupPath)) {
+    } else if (isNonOfficialAsar(backupPath)) {
       log('警告：检测到备份文件 app.asar.bak 已被汉化包污染！');
       if (!isLocalizedAsar(asarPath)) {
         writeBackupAtomically();
@@ -2475,7 +2479,7 @@ async function runRestoreWorkflow(appDir) {
     const backupSearch = findValidOfficialBackup({
       resourcesDir,
       targetVersion: currentClientVer,
-      isLocalizedAsar,
+      isLocalizedAsar: isNonOfficialAsar,
     });
 
     if (!backupSearch.match) {
@@ -2486,7 +2490,7 @@ async function runRestoreWorkflow(appDir) {
           409
         );
       }
-      if (fs.existsSync(legacyBackupPath) && isLocalizedAsar(legacyBackupPath)) {
+      if (fs.existsSync(legacyBackupPath) && isNonOfficialAsar(legacyBackupPath)) {
         throw new Error('检测到备份文件 `app.asar.bak` 本身已被汉化包污染，无法还原为官方原版！请重新安装官方安装包以恢复。');
       }
       throw new Error('未找到与当前客户端版本匹配的官方原版备份文件，无法执行恢复！');
@@ -2600,11 +2604,12 @@ const server = http.createServer(async (req, res) => {
       const isRunning = isAppRunning();
       const installedPackageVersion = isInstalled ? readAsarPackageVersion(asarPath) : null;
       const isLocalized = isInstalled && isLocalizedAsar(asarPath);
+      const isForeignPatched = isInstalled && isForeignPatchedAsar(asarPath);
       const isUpdateOverwritten = Boolean(isInstalled && !isLocalized);
       const backupInfo = findValidOfficialBackup({
         resourcesDir,
         targetVersion: installedPackageVersion,
-        isLocalizedAsar,
+        isLocalizedAsar: isNonOfficialAsar,
       });
       const hasBackup = Boolean(backupInfo.match);
       const backupPath = backupInfo.match ? backupInfo.match.path : path.join(resourcesDir, 'app.asar.bak');
@@ -2627,6 +2632,7 @@ const server = http.createServer(async (req, res) => {
           releaseVersion: RELEASE_VERSION,
           installedPackageVersion,
           isLocalized,
+          isForeignPatched,
           isUpdateOverwritten,
           patchAvailable: Boolean(patch),
           patchVersion: patch ? patch.version : null,
@@ -2645,6 +2651,7 @@ const server = http.createServer(async (req, res) => {
           releaseVersion: RELEASE_VERSION,
           installedPackageVersion,
           isLocalized,
+          isForeignPatched,
           isUpdateOverwritten,
           patchAvailable: false,
           patchVersion: null,

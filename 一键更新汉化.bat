@@ -496,6 +496,35 @@ function Test-LocalizedAsar([string]$AsarPath) {
   }
 }
 
+# 官方 app.asar 几乎不含中文（v2.38.0 仅 49 个 CJK 字符）；无本项目指纹却含大量中文，说明已被第三方汉化补丁修改
+$ForeignCjkThreshold = 2000
+$CjkUtf8Pattern = New-Object System.Text.RegularExpressions.Regex('[ä-é][\u0080-¿]{2}', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+
+function Test-ForeignPatchedAsar([string]$AsarPath) {
+  if ([string]::IsNullOrWhiteSpace($AsarPath) -or -not (Test-Path -LiteralPath $AsarPath -PathType Leaf)) {
+    return $false
+  }
+  if (Test-LocalizedAsar $AsarPath) { return $false }
+  $fs = $null
+  try {
+    $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+    $fs = New-Object System.IO.FileStream($AsarPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+    $buf = New-Object byte[] (4 * 1024 * 1024)
+    $count = 0
+    while ($true) {
+      $read = $fs.Read($buf, 0, $buf.Length)
+      if ($read -le 0) { break }
+      $count += $CjkUtf8Pattern.Matches($Latin1.GetString($buf, 0, $read)).Count
+      if ($count -ge $ForeignCjkThreshold) { return $true }
+    }
+    return $false
+  } catch {
+    return $false
+  } finally {
+    if ($null -ne $fs) { $fs.Dispose() }
+  }
+}
+
 function Get-FileSha256Hex([string]$FilePath) {
   $sha = [System.Security.Cryptography.SHA256]::Create()
   $fs = [System.IO.File]::OpenRead($FilePath)
@@ -665,12 +694,15 @@ if ($action -eq 'install') {
 
   try {
     $bakExists = Test-Path -LiteralPath $bakFile -PathType Leaf
-    $bakLocalized = $bakExists -and (Test-LocalizedAsar $bakFile)
+    $bakLocalized = $bakExists -and ((Test-LocalizedAsar $bakFile) -or (Test-ForeignPatchedAsar $bakFile))
     $bakVer = if ($bakExists) { Read-AsarPackageVersion $bakFile } else { $null }
     $bakNorm = Normalize-Ver $bakVer
     $needRefreshBak = (-not $bakExists) -or $bakLocalized -or ([string]::IsNullOrEmpty($bakNorm)) -or ($bakNorm -ne $appNorm)
 
-    if ($needRefreshBak) {
+    if ($needRefreshBak -and (Test-ForeignPatchedAsar $asarFile)) {
+      Write-Host "  [警告] 当前 app.asar 已被其他汉化补丁修改，不是官方原版，已跳过备份以避免污染官方原版备份。"
+      Write-Host "         如需还原英文，请重新安装官方客户端。"
+    } elseif ($needRefreshBak) {
       if ($bakExists -and (-not $bakLocalized) -and (-not [string]::IsNullOrEmpty($bakNorm))) {
         $archiveBak = Join-Path $targetDir "app.asar.bak.$bakVer.$(Get-Date -Format 'HHmmss')"
         try { [System.IO.File]::Copy($bakFile, $archiveBak, $true) } catch {}

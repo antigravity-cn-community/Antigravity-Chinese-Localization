@@ -10,12 +10,44 @@ const MARKER_ENGINE = Buffer.from('// Antigravity 2.0 Chinese Localization Engin
 const MARKER_MENU = Buffer.from('menuTranslationMap');
 const MARKER_DOM = Buffer.from('DOM_TRANSLATOR_INJECTION');
 
+// 官方 app.asar 几乎不含中文（v2.38.0 整个归档仅 49 个 CJK 字符），
+// 而任何中文汉化补丁（包括不带本项目指纹的第三方补丁）都会写入成千上万个。
+// 超过该阈值且不含本项目指纹的归档视为“第三方汉化补丁”，不得作为官方原版备份。
+const FOREIGN_CJK_THRESHOLD = 2000;
+
+// 统计 UTF-8 编码的常用 CJK 字符（U+4000–U+9FFF，首字节 0xE4–0xE9），达到 stopAt 即提前返回
+function countCjkChars(buf, stopAt = Infinity) {
+  let count = 0;
+  const end = buf.length - 2;
+  for (let i = 0; i < end; i++) {
+    const b = buf[i];
+    if (b >= 0xE4 && b <= 0xE9 &&
+        (buf[i + 1] & 0xC0) === 0x80 &&
+        (buf[i + 2] & 0xC0) === 0x80) {
+      count++;
+      if (count >= stopAt) return count;
+      i += 2;
+    }
+  }
+  return count;
+}
+
+// 一次读取同时判定：localized = 含本项目汉化指纹；foreign = 无本项目指纹但中文含量远超官方原版
+function classifyAsarBuffer(buf) {
+  const localized = buf.includes(MARKER_ENGINE) ||
+                    buf.includes(MARKER_MENU) ||
+                    buf.includes(MARKER_DOM);
+  const foreign = !localized && countCjkChars(buf, FOREIGN_CJK_THRESHOLD) >= FOREIGN_CJK_THRESHOLD;
+  return { localized, foreign };
+}
+
 function normalizeVersion(ver) {
   if (!ver || typeof ver !== 'string') return '';
   return ver.trim().replace(/^[vV]/, '');
 }
 
-function defaultIsLocalizedAsar(filePath) {
+// 默认备份过滤器：本项目汉化包与第三方汉化补丁都不是官方原版
+function defaultIsNonOfficialAsar(filePath) {
   if (typeof filePath !== 'string' || !filePath) return false;
   const resolved = path.resolve(filePath);
   try {
@@ -28,12 +60,10 @@ function defaultIsLocalizedAsar(filePath) {
         cached.ctimeMs === stat.ctimeMs) {
       defaultLocalizedCache.delete(resolved);
       defaultLocalizedCache.set(resolved, cached);
-      return cached.localized;
+      return cached.nonOfficial;
     }
-    const buf = fs.readFileSync(resolved);
-    const localized = buf.includes(MARKER_ENGINE) ||
-                      buf.includes(MARKER_MENU) ||
-                      buf.includes(MARKER_DOM);
+    const { localized, foreign } = classifyAsarBuffer(fs.readFileSync(resolved));
+    const nonOfficial = localized || foreign;
     if (defaultLocalizedCache.has(resolved)) {
       defaultLocalizedCache.delete(resolved);
     } else if (defaultLocalizedCache.size >= DEFAULT_CACHE_MAX) {
@@ -43,9 +73,9 @@ function defaultIsLocalizedAsar(filePath) {
       size: stat.size,
       mtimeMs: stat.mtimeMs,
       ctimeMs: stat.ctimeMs,
-      localized
+      nonOfficial
     });
-    return localized;
+    return nonOfficial;
   } catch (_) {
     defaultLocalizedCache.delete(resolved);
     return false;
@@ -95,7 +125,7 @@ function compareNormalizedVersionsDesc(normA, normB) {
 /**
  * 扫描 resourcesDir 下所有合法的官方原版备份候选文件：
  * 覆盖 app.asar.bak、app.asar.backup-* 与 app.asar.bak.*，
- * 自动跳过符号链接/目录联接 (lstat) 与已被汉化污染的归档 (isLocalizedAsar)。
+ * 自动跳过符号链接/目录联接 (lstat) 与已被汉化污染的归档（本项目或第三方汉化补丁）。
  */
 function listBackupCandidates(resourcesDir, options = {}) {
   let targetDir = resourcesDir;
@@ -105,7 +135,7 @@ function listBackupCandidates(resourcesDir, options = {}) {
     checkLocalized = resourcesDir.isLocalizedAsar;
   }
   if (typeof targetDir !== 'string' || !targetDir) return [];
-  const isLocalizedFn = typeof checkLocalized === 'function' ? checkLocalized : defaultIsLocalizedAsar;
+  const isLocalizedFn = typeof checkLocalized === 'function' ? checkLocalized : defaultIsNonOfficialAsar;
   const resolvedDir = path.resolve(targetDir);
 
   let names;
@@ -184,6 +214,9 @@ function findValidOfficialBackup({ resourcesDir, targetVersion, isLocalizedAsar 
 }
 
 module.exports = {
+  FOREIGN_CJK_THRESHOLD,
+  countCjkChars,
+  classifyAsarBuffer,
   normalizeVersion,
   isBackupFilename,
   listBackupCandidates,

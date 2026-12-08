@@ -5,21 +5,20 @@ const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 const { readAsarPackageVersion } = require('./asar-version');
-const { findValidOfficialBackup, normalizeVersion } = require('./src/backup-utils');
+const { findValidOfficialBackup, normalizeVersion, classifyAsarBuffer } = require('./src/backup-utils');
 
 const LOCALIZED_CACHE_MAX = 128;
 const localizedAsarCache = new Map();
-const MARKER_ENGINE = Buffer.from('// Antigravity 2.0 Chinese Localization Engine');
-const MARKER_MENU = Buffer.from('menuTranslationMap');
-const MARKER_DOM = Buffer.from('DOM_TRANSLATOR_INJECTION');
+const NOT_A_FILE = Object.freeze({ localized: false, foreign: false });
 
-// 特征指纹检测：判断 asar 文件是否已经注入汉化代码（带 statSync { size, mtimeMs, ctimeMs } LRU 缓存，上限 128 项）
-function isLocalizedAsar(filePath) {
-  if (typeof filePath !== 'string' || !filePath) return false;
+// 特征指纹检测（带 statSync { size, mtimeMs, ctimeMs } LRU 缓存，上限 128 项）：
+// localized = 已注入本项目汉化代码；foreign = 被第三方汉化补丁修改（无本项目指纹但中文含量远超官方原版）
+function classifyAsarFile(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return NOT_A_FILE;
   const resolved = path.resolve(filePath);
   try {
     const stat = fs.statSync(resolved);
-    if (!stat.isFile()) return false;
+    if (!stat.isFile()) return NOT_A_FILE;
     const cached = localizedAsarCache.get(resolved);
     if (cached &&
         cached.size === stat.size &&
@@ -27,12 +26,9 @@ function isLocalizedAsar(filePath) {
         cached.ctimeMs === stat.ctimeMs) {
       localizedAsarCache.delete(resolved);
       localizedAsarCache.set(resolved, cached);
-      return cached.localized;
+      return cached.result;
     }
-    const buf = fs.readFileSync(resolved);
-    const localized = buf.includes(MARKER_ENGINE) ||
-                      buf.includes(MARKER_MENU) ||
-                      buf.includes(MARKER_DOM);
+    const result = Object.freeze(classifyAsarBuffer(fs.readFileSync(resolved)));
     if (localizedAsarCache.has(resolved)) {
       localizedAsarCache.delete(resolved);
     } else if (localizedAsarCache.size >= LOCALIZED_CACHE_MAX) {
@@ -42,13 +38,29 @@ function isLocalizedAsar(filePath) {
       size: stat.size,
       mtimeMs: stat.mtimeMs,
       ctimeMs: stat.ctimeMs,
-      localized
+      result
     });
-    return localized;
+    return result;
   } catch (_) {
     localizedAsarCache.delete(resolved);
-    return false;
+    return NOT_A_FILE;
   }
+}
+
+// 是否已注入本项目汉化代码
+function isLocalizedAsar(filePath) {
+  return classifyAsarFile(filePath).localized;
+}
+
+// 是否被第三方汉化补丁修改过（不能当作官方原版备份）
+function isForeignPatchedAsar(filePath) {
+  return classifyAsarFile(filePath).foreign;
+}
+
+// 备份判定专用：本项目汉化包或第三方汉化补丁都不是官方原版
+function isNonOfficialAsar(filePath) {
+  const { localized, foreign } = classifyAsarFile(filePath);
+  return localized || foreign;
 }
 
 // 计算文件的 SHA256 哈希
@@ -196,6 +208,7 @@ async function checkClientStatus({ appDir, getResourcesDir } = {}) {
       asarPath,
       appVersion: null,
       isLocalized: false,
+      isForeignPatched: false,
       hasBackup: false,
       staleBackups: [],
       isUpdateOverwritten: false
@@ -204,10 +217,11 @@ async function checkClientStatus({ appDir, getResourcesDir } = {}) {
 
   const appVersion = readAsarPackageVersion(asarPath);
   const isLocalized = isLocalizedAsar(asarPath);
+  const isForeignPatched = isForeignPatchedAsar(asarPath);
   const backupLookup = findValidOfficialBackup({
     resourcesDir,
     targetVersion: appVersion,
-    isLocalizedAsar
+    isLocalizedAsar: isNonOfficialAsar
   });
   const hasBackup = Boolean(backupLookup.match);
   const backupPath = backupLookup.match ? backupLookup.match.path : defaultBackupPath;
@@ -222,6 +236,7 @@ async function checkClientStatus({ appDir, getResourcesDir } = {}) {
     backupPath,
     appVersion,
     isLocalized,
+    isForeignPatched,
     hasBackup,
     staleBackups: backupLookup.staleBackups,
     isUpdateOverwritten
@@ -408,17 +423,22 @@ async function executeAutoRestore({
     }
 
     let createdBackupPath = null;
+    let foreignPatchSkipped = false;
     try {
       const backupStat = await assertNotLink(standardBackup, 'app.asar.bak');
       const backupExists = Boolean(backupStat);
-      const backupLocalized = backupExists && isLocalizedAsar(standardBackup);
+      const backupLocalized = backupExists && isNonOfficialAsar(standardBackup);
       const backupVersion = backupExists ? readAsarPackageVersion(standardBackup) : null;
       const backupInvalid = backupExists && (!backupStat.isFile() || backupStat.size === 0 || !backupVersion);
       const isDifferentVersion = backupExists && status.appVersion && backupVersion &&
         (normalizeVersion(status.appVersion) !== normalizeVersion(backupVersion));
 
       // 如果备份不存在、0 字节/损坏无法读取版本、已被汉化污染、或备份版本与当前官方原版不一致
-      if (!backupExists || backupLocalized || backupInvalid || isDifferentVersion) {
+      if ((!backupExists || backupLocalized || backupInvalid || isDifferentVersion) &&
+          isForeignPatchedAsar(asarPath)) {
+        // 当前 app.asar 已被第三方汉化补丁修改：绝不把它当作官方原版写入备份
+        foreignPatchSkipped = true;
+      } else if (!backupExists || backupLocalized || backupInvalid || isDifferentVersion) {
         if (backupExists && !backupLocalized && !backupInvalid) {
           const safeVer = String(backupVersion || 'old')
             .replace(/[^A-Za-z0-9._-]/g, '_')
@@ -481,8 +501,11 @@ async function executeAutoRestore({
         appVersion: status.appVersion,
         patchVersion,
         patchPath: sourcePatchPath,
-        backupPath: createdBackupPath || standardBackup,
-        message: `汉化补丁 (v${patchVersion}) 已成功安全恢复！`
+        backupPath: foreignPatchSkipped ? null : (createdBackupPath || standardBackup),
+        foreignPatchSkipped,
+        message: foreignPatchSkipped
+          ? `汉化补丁 (v${patchVersion}) 已成功安装。注意：原 app.asar 已被其他汉化补丁修改，未将其作为官方原版备份；如需还原英文，请重新安装官方客户端。`
+          : `汉化补丁 (v${patchVersion}) 已成功安全恢复！`
       };
     } catch (err) {
       // 清理暂存文件
@@ -516,6 +539,8 @@ async function executeAutoRestore({
 
 module.exports = {
   isLocalizedAsar,
+  isForeignPatchedAsar,
+  isNonOfficialAsar,
   hashFile,
   normalizeVersion,
   findAvailablePatch,
