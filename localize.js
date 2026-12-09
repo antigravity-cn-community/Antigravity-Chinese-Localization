@@ -3019,15 +3019,13 @@ const server = http.createServer(async (req, res) => {
           }
         } catch (_) {}
 
-        let patchHasUpdate = controlCenterHasUpdate;
-        if (isInstalled) {
+        let patchHasUpdate = false;
+        if (isInstalled && isLocalized) {
           const clientBase = baseClientVersion(installedPackageVersion);
           const latestBase = baseClientVersion(cleanLatest);
           const sameBase = !clientBase || !latestBase || clientBase === latestBase;
           if (!sameBase) {
             patchHasUpdate = false;
-          } else if (!isLocalized) {
-            patchHasUpdate = true;
           } else if (installedReleaseTag) {
             patchHasUpdate = compareVersions(cleanLatest, installedReleaseTag) > 0;
           } else if (installedPackageVersion) {

@@ -1506,6 +1506,20 @@ test('后端 HTTP 集成：/api/status 返回 installedSha256 与 installedRelea
   assert.equal(chk3.body.controlCenterHasUpdate, true);
   assert.equal(chk3.body.patchHasUpdate, false);
   assert.equal(chk3.body.hasUpdate, false);
+
+  // 未汉化客户端与缺失客户端不应把可安装补丁或新版脚本误报为 patchHasUpdate
+  const unlocalized299 = makeAsar('2.99.0', 'official-english-asar');
+  fs.writeFileSync(asarPath, unlocalized299);
+  remoteTag = 'v2.99.0';
+  const chkUnloc = await getJson(`/api/check-release?${qs}`);
+  assert.equal(chkUnloc.body.patchHasUpdate, false);
+  assert.equal(chkUnloc.body.hasUpdate, false);
+
+  const missingQs = `useDefault=false&customPath=${encodeURIComponent(path.join(tmpDir, 'non-existent'))}`;
+  const chkMissing = await getJson(`/api/check-release?${missingQs}`);
+  assert.equal(chkMissing.body.patchHasUpdate, false);
+  assert.equal(chkMissing.body.hasUpdate, false);
+  assert.equal(chkMissing.body.controlCenterHasUpdate, true);
 });
 
 test('审核回归：孤立缓存卡片正确渲染状态徽章、哈希不一致时不误判已安装、retryConnection 不重复请求 /api/status', async () => {
@@ -1588,4 +1602,77 @@ test('审核回归：孤立缓存卡片正确渲染状态徽章、哈希不一�
   await ctx.retryConnection();
   await flushMicrotasks();
   assert.equal(statusCalls, 1, 'retryConnection 不应重复调用 /api/status');
+});
+
+test('边界文案自洽：未汉化与未检测到客户端不误报「发现新版补丁」或「已是最新」', async () => {
+  const buildStatusEnv = ({ isInstalled, isLocalized, clientVer, releases, latestVersion, scriptVer = '2.39.0' }) => createHarness({
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('/api/status')) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({
+            isInstalled, hasBackup: false, isRunning: false,
+            asarPath: isInstalled ? 'C:\\Antigravity\\resources\\app.asar' : '',
+            platform: 'win32', defaultUsername: 'Tester',
+            currentVersion: scriptVer, releaseVersion: scriptVer,
+            installedPackageVersion: isInstalled ? clientVer : null,
+            isLocalized, isUpdateOverwritten: false,
+            installedSha256: null, installedReleaseTag: null, installedCacheId: null,
+            patchAvailable: false, patchVersion: null, patchIsMatch: false,
+          })
+        };
+      }
+      if (u.includes('/api/releases')) {
+        return { ok: true, status: 200, json: async () => ({ success: true, releases, page: 1, hasMore: false, source: 'api' }) };
+      }
+      if (u.includes('/api/check-release')) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({
+            success: true, currentVersion: scriptVer, releaseVersion: scriptVer,
+            latestVersion, hasUpdate: false, patchHasUpdate: false,
+            controlCenterHasUpdate: latestVersion !== scriptVer,
+          })
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ success: true, files: [], download: { status: 'idle' }, logs: [] }) };
+    }
+  });
+
+  // 场景 1：已安装未汉化 + 有适配补丁 -> 显示「可安装汉化补丁」，静默检查不弹窗，手动检查明确提示可安装
+  const env1 = buildStatusEnv({
+    isInstalled: true, isLocalized: false, clientVer: '2.39.0', latestVersion: '2.39.0',
+    releases: [{ id: 1, tag: 'v2.39.0', name: 'v2.39.0', prerelease: false, publishedAt: '2026-12-09T00:00:00Z', body: '', asset: { size: 1000 } }]
+  });
+  await flushMicrotasks();
+  assert.equal(env1.doc.getElementById('version-display').textContent, '可安装汉化补丁 v2.39.0（控制中心 v2.39.0）');
+  assert.equal(env1.doc.getElementById('nav-dot').hidden, false);
+  env1.doc.getElementById('snack-msg').textContent = '';
+  await env1.ctx.checkReleaseUpdate(true);
+  assert.equal(env1.doc.getElementById('snack-msg').textContent, '', '未汉化客户端静默检查不应弹出「发现新版补丁」');
+  await env1.ctx.checkReleaseUpdate(false);
+  assert.equal(env1.doc.getElementById('snack-msg').textContent, '检测到适配当前客户端的中文补丁 v2.39.0，可立即安装。');
+
+  // 场景 2：已安装未汉化 + 暂无适配补丁 -> 手动检查不误报「已是最新可用版本」
+  const env2 = buildStatusEnv({
+    isInstalled: true, isLocalized: false, clientVer: '2.40.0', latestVersion: '2.39.0',
+    releases: [{ id: 1, tag: 'v2.39.0', name: 'v2.39.0', prerelease: false, publishedAt: '2026-12-09T00:00:00Z', body: '', asset: { size: 1000 } }]
+  });
+  await flushMicrotasks();
+  assert.equal(env2.doc.getElementById('nav-dot').hidden, true);
+  await env2.ctx.checkReleaseUpdate(false);
+  assert.equal(env2.doc.getElementById('snack-msg').textContent, '当前客户端尚未汉化，暂未发现适配当前版本的在线补丁');
+
+  // 场景 3：未检测到客户端 + 脚本有新版 -> 顶部仅提示控制中心新版，手动检查不误报「已是最新」
+  const env3 = buildStatusEnv({
+    isInstalled: false, isLocalized: false, clientVer: null, latestVersion: '2.39.0', scriptVer: '2.38.0.1',
+    releases: [{ id: 1, tag: 'v2.39.0', name: 'v2.39.0', prerelease: false, publishedAt: '2026-12-09T00:00:00Z', body: '', asset: { size: 1000 } }]
+  });
+  await flushMicrotasks();
+  await env3.ctx.checkReleaseUpdate(true);
+  assert.equal(env3.doc.getElementById('version-display').textContent, '控制中心 v2.38.0.1（新版 v2.39.0）');
+  assert.equal(env3.doc.getElementById('nav-dot').hidden, true);
+  await env3.ctx.checkReleaseUpdate(false);
+  assert.equal(env3.doc.getElementById('snack-msg').textContent, '未检测到客户端；GitHub 最新版本为 v2.39.0');
 });

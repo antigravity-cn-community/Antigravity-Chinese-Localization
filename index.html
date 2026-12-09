@@ -2163,21 +2163,23 @@ function computeUpdateState() {
     }
   }
 
+  const isClientInstalled = Boolean(data && data.isInstalled);
+  const isClientLocalized = Boolean(data && data.isInstalled && data.isLocalized);
+
   let patchHasUpdate = false;
+  let availablePatchVersion = '';
   let targetPatchVersion = '';
   let targetPatchItem = null;
   let newerClientRelease = '';
 
-  if (!data || !data.isInstalled) {
-    patchHasUpdate = Boolean(latestCheckResult && latestCheckResult.hasUpdate);
-    targetPatchVersion = patchHasUpdate ? (latestRemoteVersion || (compatibleStable ? normalizeVer(compatibleStable.tag) : '')) : '';
+  if (!isClientInstalled) {
+    patchHasUpdate = false;
+  } else if (!isClientLocalized) {
+    patchHasUpdate = false;
     targetPatchItem = compatibleStable;
-  } else if (!data.isLocalized) {
-    patchHasUpdate = Boolean(compatibleStable || (latestRemoteVersion && isTagCompatibleWithClient(latestRemoteVersion, installedClientVer)));
-    targetPatchItem = compatibleStable;
-    targetPatchVersion = compatibleStable
+    availablePatchVersion = compatibleStable
       ? normalizeVer(compatibleStable.tag)
-      : (isTagCompatibleWithClient(latestRemoteVersion, installedClientVer) ? latestRemoteVersion : '');
+      : (latestRemoteVersion && isTagCompatibleWithClient(latestRemoteVersion, installedClientVer) ? latestRemoteVersion : '');
   } else if (compatibleStable) {
     const compCache = findCacheForRelease(compatibleStable);
     if (isReleaseCurrentlyInstalled(compatibleStable, compCache)) {
@@ -2228,7 +2230,10 @@ function computeUpdateState() {
     controlCenterHasUpdate,
     compatibleStable,
     installedPatchTag,
+    isClientInstalled,
+    isClientLocalized,
     patchHasUpdate,
+    availablePatchVersion,
     targetPatchVersion,
     targetPatchItem,
     newerClientRelease,
@@ -2238,7 +2243,7 @@ function computeUpdateState() {
 function renderVersionIndicators(updateState = computeUpdateState()) {
   const navDot = $('#nav-dot');
   if (navDot) {
-    navDot.hidden = !isServiceConnected || !updateState.patchHasUpdate;
+    navDot.hidden = !isServiceConnected || (!updateState.patchHasUpdate && !updateState.availablePatchVersion);
   }
   const vd = releaseElement('version-display');
   const scriptVer = updateState.scriptVer;
@@ -2246,6 +2251,9 @@ function renderVersionIndicators(updateState = computeUpdateState()) {
     if (isServiceConnected && updateState.patchHasUpdate && updateState.targetPatchVersion) {
       vd.textContent = `发现新版补丁 v${updateState.targetPatchVersion}（控制中心 v${scriptVer}）`;
       vd.title = '发现适用于当前客户端的新版汉化补丁，可前往「版本与补丁」更新';
+    } else if (isServiceConnected && updateState.availablePatchVersion) {
+      vd.textContent = `可安装汉化补丁 v${updateState.availablePatchVersion}（控制中心 v${scriptVer}）`;
+      vd.title = '发现适用于当前客户端的中文补丁，可一键安装或前往「版本与补丁」查看';
     } else if (isServiceConnected && updateState.controlCenterHasUpdate && updateState.latestRemoteVersion) {
       vd.textContent = `控制中心 v${scriptVer}（新版 v${updateState.latestRemoteVersion}）`;
       vd.title = `控制中心脚本当前为 v${scriptVer}，GitHub 已发布 v${updateState.latestRemoteVersion}（如需升级控制中心本身，可下载新版压缩包重启服务）`;
@@ -3177,7 +3185,27 @@ async function checkReleaseUpdate(isSilent = false) {
         );
       }
     } else if (!isSilent) {
-      showToast('当前客户端汉化已是最新可用版本', 'info', 3000);
+      if (!updateState.isClientInstalled) {
+        showToast(
+          updateState.latestRemoteVersion
+            ? `未检测到客户端；GitHub 最新版本为 v${updateState.latestRemoteVersion}`
+            : '未检测到客户端，请先在「系统与维护」配置安装目录',
+          'info',
+          3500
+        );
+      } else if (!updateState.isClientLocalized) {
+        if (updateState.availablePatchVersion) {
+          showToast(`检测到适配当前客户端的中文补丁 v${updateState.availablePatchVersion}，可立即安装。`, 'info', 4000);
+        } else if (updateState.newerClientRelease) {
+          showToast(`当前客户端尚未汉化，暂未发现适配当前版本的补丁（GitHub 最新为 v${updateState.newerClientRelease}）`, 'info', 4000);
+        } else {
+          showToast('当前客户端尚未汉化，暂未发现适配当前版本的在线补丁', 'info', 3500);
+        }
+      } else if (updateState.newerClientRelease) {
+        showToast(`当前客户端汉化已是最新；GitHub 最新补丁 v${updateState.newerClientRelease} 适配新版客户端`, 'info', 3500);
+      } else {
+        showToast('当前客户端汉化已是最新可用版本', 'info', 3000);
+      }
     }
     updateSummaryCard();
     renderHeroAndStatus();
