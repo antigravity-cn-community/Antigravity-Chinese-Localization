@@ -329,6 +329,20 @@ const fcdStroke15Row = createElement('div', { 'data-file-uri': 'file:///C:/repo/
   createElement('span', { 'data-testid': 'file-title-name' }, [fcdStroke15LabelText]),
 ]);
 
+// v2.39 新版 FileTitle 不再提供 data-file-uri，真实文件名仍须优先于应用词典保护
+const bareFileTitleNameText = createText('Settings');
+const bareFileTitleNameRow = createElement('div', { 'data-testid': 'changed-file-row' }, [
+  makeJJIcon({ mode: 'themed', src: '/ext/vscode-icons/file_type_ts.svg', isDirectory: false }),
+  createElement('span', { 'data-testid': 'file-title-name' }, [bareFileTitleNameText]),
+]);
+
+// 中文“分支来源”前缀下，真实父对话标题同样属于用户内容
+const cnForkParentTitleText = createText('Settings');
+const cnForkBanner = createElement('div', { class: 'flex items-center gap-1' }, [
+  createElement('span', {}, [createText('分支来源')]),
+  createElement('button', { type: 'button' }, [cnForkParentTitleText]),
+]);
+
 // 5. 侧栏顶部标签页 (wtd / Gsd)
 const tabDirText = createText('docs');
 const tabDirCloseBtn = createElement('button', { type: 'button', 'aria-label': 'Close docs' }, [createText('x')]);
@@ -554,6 +568,8 @@ const body = createElement('body', {}, [
   fileTitleNoNtbRow,
   fcdAzRow,
   fcdStroke15Row,
+  bareFileTitleNameRow,
+  cnForkBanner,
   tabDirBtn,
   tabFileBtn,
   tabOverviewBtn,
@@ -639,6 +655,13 @@ assert.equal(ftNoNtbTrailingText.nodeValue, '已添加（已暂存）');
 assert.equal(fcdAzLabelText.nodeValue, '实施计划', 'Fcd 使用 <AZ> 裸 <img> 时的 overrideLabel 必须正常汉化');
 assert.equal(fcdAzPathText.nodeValue, 'tools', 'Fcd 相对目录路径必须保持原样');
 assert.equal(fcdStroke15LabelText.nodeValue, '设置', 'Fcd 使用 stroke-[1.5] 图标时的 overrideLabel 必须正常汉化');
+assert.equal(translateString('Settings'), '设置', '应用词典应能命中 Settings，确保真实文件名保护用例有效');
+assert.equal(shouldSkipNode(bareFileTitleNameText), true, '无 data-file-uri 的新版 file-title-name 必须保护真实文件名');
+translateNode(bareFileTitleNameRow);
+assert.equal(bareFileTitleNameText.nodeValue, 'Settings', '新版 file-title-name 不得把真实用户文件名 Settings 翻译成“设置”');
+assert.equal(shouldSkipNode(cnForkParentTitleText), true, '中文“分支来源”旁的父对话标题必须保护');
+translateNode(cnForkBanner);
+assert.equal(cnForkParentTitleText.nodeValue, 'Settings', '中文“分支来源”旁的真实父标题 Settings 不得被翻译');
 
 assert.equal(tabDirText.nodeValue, 'docs');
 assert.equal(tabDirBtn.getAttribute('title'), 'docs');

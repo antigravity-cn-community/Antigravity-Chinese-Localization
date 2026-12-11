@@ -45,13 +45,13 @@ check(
 );
 
 // 2. AI Credits -> AI 点数
-check('Enable AI Credit Overages', translateString('Enable AI Credit Overages'), '允许 AI 点数超限使用');
-check('AI Credits Used to Generate Response', translateString('AI Credits Used to Generate Response'), '生成回复已使用的 AI 点数');
+check('Enable AI Credit Overages', translateString('Enable AI Credit Overages'), '配额用尽后使用 AI 点数');
+check('AI Credits Used to Generate Response', translateString('AI Credits Used to Generate Response'), '本次回复消耗的 AI 点数');
 check('Insufficient AI Credits', translateString('Insufficient AI Credits'), 'AI 点数不足');
 check(
   '模型配额与 AI 点数说明',
   translateString('View your available model quota and AI credits. Model quota refreshes periodically based on your plan. Enable AI Credit Overages to continue using models when your quota is exhausted.'),
-  '查看您的可用模型配额与 AI 点数。模型配额会根据您的订阅计划定期刷新。配额耗尽后，可开启 AI 点数超限使用以继续体验。'
+  '查看剩余模型配额和 AI 点数。配额按套餐周期恢复。开启“配额用尽后使用 AI 点数”，即可在配额用尽后继续使用模型。'
 );
 
 // 3. 全角中文标点与无多余空格规范

@@ -70,10 +70,10 @@ console.log('\n--- 2. Web UI v2.36.0 新增静态词条校验 ---');
 const { translateString, tryCombinedSentenceTranslation } = loadTranslatorSandbox();
 
 const staticChecks = [
-  ['Fork in Current Folder', '在当前文件夹中派生'],
-  ['Fork in New Git Worktree', '在新的 Git 工作树中派生'],
+  ['Fork in Current Folder', '在当前文件夹创建分支'],
+  ['Fork in New Git Worktree', '在新的 Git 工作树中创建分支'],
   ['Creates a git worktree of this repository, with a working copy of its own.', '创建此仓库的 Git 工作树，并拥有独立的工作副本。'],
-  ['Creating git worktree for the forked conversation...', '正在为派生的对话创建 Git 工作树...'],
+  ['Creating git worktree for the forked conversation...', '正在为对话分支创建 Git 工作树...'],
   ['Paste .env entries', '粘贴 .env 条目'],
   ['Parse .env', '解析 .env'],
   ['Network secrets', '网络密钥'],
@@ -84,10 +84,10 @@ const staticChecks = [
   ['Filter feed', '筛选动态'],
   ['Latest screenshot', '最新截图'],
   ['Nothing in this view', '此视图中暂无内容'],
-  ['Reply in Thread', '在线程中回复'],
-  ['Add reaction', '添加回应'],
+  ['Reply in Thread', '在讨论串中回复'],
+  ['Add reaction', '添加表情回应'],
   ['FYI', '仅供参考'],
-  ['Sent as a quiet FYI (delivered on next turn without waking agent)', '作为静默提示发送（将在下一轮次送达，不会唤醒智能体）'],
+  ['Sent as a quiet FYI (delivered on next turn without waking agent)', '已静默发送，下轮对话时送达，不会唤醒智能体'],
   ['Organization prepaid wallet is empty', '组织预付钱包余额已耗尽'],
   ['Billing model', '计费模式'],
   ['Available licenses', '可用许可证'],
@@ -152,7 +152,7 @@ const dynamicChecks = [
   ['Running “Daily $&” now', '正在立即运行“Daily $&”'],
   ['3 of 5 steps done', '已完成 3 / 5 步'],
   ['Restore 4 cleared', '恢复已清除的 4 项'],
-  ['Reply in thread to Alice', '在线程中回复 Alice'],
+  ['Reply in thread to Alice', '在讨论串中回复 Alice'],
   ['You reacted with 👍', '你添加了回应 👍'],
   ['Alice reacted with 👍', 'Alice 添加了回应 👍'],
   ['Alice reacted with thumbs up', 'Alice 添加了回应 赞'],
@@ -209,7 +209,7 @@ const dynamicChecks = [
   ['Failed to load page 3: Unknown error', '加载第 3 页失败：Unknown error'],
   ['Opens the New Conversation screen for this project', '为此项目打开新建对话界面'],
   ['Opens the New Conversation screen for this workspace', '为此工作区打开新建对话界面'],
-  ['Thread #42', '线程 #42'],
+  ['Thread #42', '讨论串 #42'],
   ['Topic sess_01', '主题 sess_01'],
   ['failed to load image', '图片加载失败'],
   [
@@ -493,11 +493,11 @@ const preloadJs = fs.readFileSync(path.join(distDir, 'preload.js'), 'utf-8');
 const wizardPreloadJs = fs.readFileSync(path.join(distDir, 'ideInstall', 'wizardPreload.js'), 'utf-8');
 check(
   'extracted preload.js 与 wizardPreload.js 已实装 v2.36.0 新增词条与动态规则',
-  preloadJs.includes('在新的 Git 工作树中派生') &&
+  preloadJs.includes('在新的 Git 工作树中创建分支') &&
     preloadJs.includes('组织预付钱包余额已耗尽') &&
     preloadJs.includes('加载实例失败：') &&
     preloadJs.includes('您已达到') &&
-    wizardPreloadJs.includes('在新的 Git 工作树中派生') &&
+    wizardPreloadJs.includes('在新的 Git 工作树中创建分支') &&
     wizardPreloadJs.includes('加载实例失败：') &&
     wizardPreloadJs.includes('您已达到'),
   true

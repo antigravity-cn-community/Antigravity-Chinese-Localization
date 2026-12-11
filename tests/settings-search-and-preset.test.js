@@ -64,15 +64,15 @@ for (const [source, expected] of [
   ['Browser › Built-in Browser', '浏览器 › 内置浏览器'],
   ['General › Input Box', '通用 › 输入框'],
   ['Models › Model Credits', '模型 › AI 点数'],
-  ['Customizations › MCP Servers', '自定义 › MCP 服务器'],
+  ['Customizations › MCP Servers', '自定义项 › MCP 服务器'],
   ['Browser tools are not available in this session.', '当前会话无法使用浏览器工具。'],
   ['Failed to start plugin panel.', '插件面板启动失败。'],
 ]) {
   check(source, translateString(source), expected);
 }
-check('内置 Auto 权限预设', translateString('Agent permissions preset selector, current: Auto'), '智能体权限预设选择器，当前：自动');
-check('内置 Turbo 权限预设', translateString('Agent permissions preset selector, current: Turbo'), '智能体权限预设选择器，当前：无限制');
-check('自定义 Turbo 名称原样保留', translateString('Agent permissions preset selector, current: My Turbo preset'), '智能体权限预设选择器，当前：My Turbo preset');
+check('内置 Auto 权限预设', translateString('Agent permissions preset selector, current: Auto'), '选择智能体权限预设，当前为自动');
+check('内置 Turbo 权限预设', translateString('Agent permissions preset selector, current: Turbo'), '选择智能体权限预设，当前为无限制');
+check('自定义 Turbo 名称原样保留', translateString('Agent permissions preset selector, current: My Turbo preset'), '选择智能体权限预设，当前为 My Turbo preset');
 for (const model of ['Gemini 3 Pro', 'Claude Sonnet 4.5']) check(`模型名保留：${model}`, translateString(model), model);
 check('MutationObserver 已捕获', typeof notifyObserver, 'function');
 

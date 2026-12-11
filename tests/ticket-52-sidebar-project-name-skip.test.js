@@ -652,7 +652,7 @@ assert.equal(triggerSelectWsText.nodeValue, '选择工作区', 'Select Workspace
 assert.equal(triggerNoProjectText.nodeValue, '无项目', 'No Project 占位态应正常汉化');
 assert.equal(triggerNewWsText.nodeValue, '新建工作区', 'New Workspace 占位态应正常汉化');
 assert.equal(toolbarLocationText.nodeValue, '本机', '同栏左侧 This Computer 应正常汉化');
-assert.equal(toolbarLocalCheckoutText.nodeValue, '本地检出', '同栏右侧 Local Checkout 应正常汉化');
+assert.equal(toolbarLocalCheckoutText.nodeValue, '本地工作目录', '同栏右侧 Local Checkout 应正常汉化');
 assert.equal(triggerTooltipText.nodeValue, '选择项目', '外部 Select Project 悬浮提示应正常汉化');
 
 // 验证动态切换项目名（MutationObserver characterData）同样受保护且不毒化 skipCache

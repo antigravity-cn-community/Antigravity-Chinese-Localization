@@ -49,12 +49,12 @@ function check(desc, actual, expected) {
 }
 
 console.log('[1] 首页问候语：3 组模板 × 有/无用户名共 6 种文案');
-check('Hey + 用户名', translateString('Hey 和月夜, what should we build today?'), '嘿，和月夜，今天想构建点什么？');
-check('Hey there（无用户名）', translateString('Hey there, what should we build today?'), '嘿，今天想构建点什么？');
-check('Welcome back + 用户名', translateString('Welcome back, 和月夜. Where should we pick up?'), '欢迎回来，和月夜。我们从哪里继续？');
-check('Welcome back（无用户名）', translateString('Welcome back. Where should we pick up?'), '欢迎回来。我们从哪里继续？');
-check('Good to see you + 用户名', translateString("Good to see you, 和月夜. What's next?"), '很高兴见到你，和月夜。接下来做什么？');
-check('Good to see you（无用户名）', translateString("Good to see you. What's next?"), '很高兴见到你。接下来做什么？');
+check('Hey + 用户名', translateString('Hey 和月夜, what should we build today?'), '和月夜，今天想做点什么？');
+check('Hey there（无用户名）', translateString('Hey there, what should we build today?'), '今天想做点什么？');
+check('Welcome back + 用户名', translateString('Welcome back, 和月夜. Where should we pick up?'), '欢迎回来，和月夜。今天想从哪儿继续？');
+check('Welcome back（无用户名）', translateString('Welcome back. Where should we pick up?'), '欢迎回来。今天想从哪儿继续？');
+check('Good to see you + 用户名', translateString("Good to see you, 和月夜. What's next?"), '和月夜，接下来想做什么？');
+check('Good to see you（无用户名）', translateString("Good to see you. What's next?"), '接下来想做什么？');
 
 console.log('\n[2] 首页问候语不误伤用户内容');
 check('普通 Hey 开头句子不翻译', translateString('Hey there, please review my PR.'), 'Hey there, please review my PR.');
@@ -65,33 +65,33 @@ check('公告标题', translateString('Changes to third-party model access'), '�
 check(
   '公告正文（含日期本地化）',
   translateString('Opus 5.5 and Sonnet 5.5 are available on paid Pro and Ultra plans. Third-party model access will no longer be available on your current plan starting on November 18, 2026.'),
-  'Opus 5.5 与 Sonnet 5.5 现已在付费 Pro 与 Ultra 方案中提供。自 2026 年 11 月 18 日起，你当前方案将不再提供第三方模型访问。'
+  'Opus 5.5 与 Sonnet 5.5 现已包含在 Pro 和 Ultra 付费套餐中。从 2026 年 11 月 18 日起，当前套餐将无法使用第三方模型。'
 );
 check(
   '公告正文（其他月份与版本号）',
   translateString('Opus 4.6 and Sonnet 3.7 are available on paid Pro and Ultra plans. Third-party model access will no longer be available on your current plan starting on March 1, 2027.'),
-  'Opus 4.6 与 Sonnet 3.7 现已在付费 Pro 与 Ultra 方案中提供。自 2027 年 3 月 1 日起，你当前方案将不再提供第三方模型访问。'
+  'Opus 4.6 与 Sonnet 3.7 现已包含在 Pro 和 Ultra 付费套餐中。从 2027 年 3 月 1 日起，当前套餐将无法使用第三方模型。'
 );
 check(
   '公告正文（模型选择页 "is now available" 句式）',
   translateString('Sonnet 5.5 is now available on paid Pro and Ultra plans. Third-party model access will no longer be available on your current plan starting on November 18, 2026.'),
-  'Sonnet 5.5 现已在付费 Pro 与 Ultra 方案中提供。自 2026 年 11 月 18 日起，你当前方案将不再提供第三方模型访问。'
+  'Sonnet 5.5 现已包含在 Pro 和 Ultra 付费套餐中。从 2026 年 11 月 18 日起，当前套餐将无法使用第三方模型。'
 );
 check(
   '公告正文（单模型 Opus "is now" 句式）',
   translateString('Opus 4.6 is now available on paid Pro and Ultra plans. Third-party model access will no longer be available on your current plan starting on November 18, 2026.'),
-  'Opus 4.6 现已在付费 Pro 与 Ultra 方案中提供。自 2026 年 11 月 18 日起，你当前方案将不再提供第三方模型访问。'
+  'Opus 4.6 现已包含在 Pro 和 Ultra 付费套餐中。从 2026 年 11 月 18 日起，当前套餐将无法使用第三方模型。'
 );
 check(
   '公告正文（三模型并列用顿号）',
   translateString('Claude Opus 4.6 and Claude Sonnet 4.6 and GPT-5.2 are available on paid Pro and Ultra plans. Third-party model access will no longer be available on your current plan starting on December 1, 2026.'),
-  'Claude Opus 4.6、Claude Sonnet 4.6、GPT-5.2 现已在付费 Pro 与 Ultra 方案中提供。自 2026 年 12 月 1 日起，你当前方案将不再提供第三方模型访问。'
+  'Claude Opus 4.6、Claude Sonnet 4.6、GPT-5.2 现已包含在 Pro 和 Ultra 付费套餐中。从 2026 年 12 月 1 日起，当前套餐将无法使用第三方模型。'
 );
 
 console.log('\n[4] 账号方案与设置页残留词条');
-check('Your Plan 动态前缀', translateString('Your Plan: Antigravity Starter Quota'), '当前方案：Antigravity 入门配额');
-check('Your Plan 未知方案名保留原文', translateString('Your Plan: Custom Enterprise Tier'), '当前方案：Custom Enterprise Tier');
-check('Antigravity Starter Quota', translateString('Antigravity Starter Quota'), 'Antigravity 入门配额');
+check('Your Plan 动态前缀', translateString('Your Plan: Antigravity Starter Quota'), '当前套餐：Antigravity 入门版配额');
+check('Your Plan 未知方案名保留原文', translateString('Your Plan: Custom Enterprise Tier'), '当前套餐：Custom Enterprise Tier');
+check('Antigravity Starter Quota', translateString('Antigravity Starter Quota'), 'Antigravity 入门版配额');
 check('Verbose', translateString('Verbose'), '详细');
 check('Code Preview', translateString('Code Preview'), '代码预览');
 check('空自定义项提示', translateString('There are no customizations enabled.'), '尚未启用任何自定义项。');
@@ -134,7 +134,7 @@ check(
 check(
   '当前方案不可用',
   translateString('Gemini 4 Argon is not available on your current plan.'),
-  'Gemini 4 Argon 在你当前方案中不可用。'
+  '当前套餐不支持 Gemini 4 Argon。'
 );
 check(
   '无关的 available to 句子不翻译',
@@ -222,12 +222,12 @@ console.log('\n[10] 设置项下拉/开关的选项说明（悬停浮层）');
 check(
   '排队等待说明',
   translateString('Queue until after the current turn.'),
-  '在当前轮次结束后排队。'
+  '先排队，等本轮结束后发送。'
 );
 check(
   '立即发送说明',
   translateString('Interrupt the agent and send immediately.'),
-  '中断智能体并立即发送。'
+  '打断当前轮次，立即发送。'
 );
 check(
   '浏览器脚本策略：阻止',

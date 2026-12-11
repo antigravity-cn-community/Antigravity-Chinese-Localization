@@ -149,7 +149,7 @@ check('extracted/icon.ico 与 extracted/dist/computer/fgStage.js 已同步', fs.
 check('localize.js packAsar 支持按需 --unpack icon.ico', localizeSrc.includes("'--unpack', 'icon.ico'"), true);
 check('dist/tray.js 已汉化 formatRunningAgentsLabel 与 offset + position WSL 菜单', trayJs.includes('个智能体运行中') && trayJs.includes('没有智能体在运行') && trayJs.includes("options.label === 'Connect to WSL'") && trayJs.includes('offset + position'), true);
 check('dist/computer/desktopTrayController.js 已汉化停止全部桌面智能体', desktopTrayJs.includes("label: '停止全部桌面智能体'"), true);
-check('dist/ipcHandlers.js 包含 v2.39.0 右键菜单项（Fork/Snooze/Word Wrap）', ipcJs.includes("'Fork': '派生'") && ipcJs.includes("'Snooze': '稍后提醒'") && ipcJs.includes("'Disable Word Wrap': '关闭自动换行'"), true);
+check('dist/ipcHandlers.js 包含 v2.39.0 右键菜单项（Fork/Snooze/Word Wrap）', ipcJs.includes("'Fork': '创建分支'") && ipcJs.includes("'Snooze': '稍后提醒'") && ipcJs.includes("'Disable Word Wrap': '关闭自动换行'"), true);
 
 // ---------------------------------------------------------------------------
 // 3. DOM 引擎 P0 回归修复
@@ -165,7 +165,7 @@ check('5 小时滚动限流带刷新时间提示', translateString('Your 5-hour 
 check(
   '5 小时滚动限流与超额启用组合提示',
   translateString('Your 5-hour usage limit has been reached. It will refresh on 6:00 PM. To continue using this model now, enable AI Credit overages.'),
-  '您的 5 小时用量上限已达，将于 6:00 PM 刷新。若要立即继续使用此模型，请开启 AI 点数超限使用。'
+  '您的 5 小时用量上限已达，将于 6:00 PM 刷新。要继续使用此模型，请开启“配额用尽后使用 AI 点数”。'
 );
 check(
   'Always 禁用说明单节点牛津逗号形态',
@@ -178,7 +178,7 @@ check(
     translateString('Open Antigravity to review and allow this action.'),
     translateString('Open the desktop app to review and allow this action.'),
   ],
-  ['请打开 Antigravity 以审查并允许此操作。', '请打开桌面应用以审查并允许此操作。']
+  ['请打开 Antigravity 以审查并允许此操作。', '请打开桌面应用，审阅并允许此操作。']
 );
 
 // ---------------------------------------------------------------------------
@@ -261,7 +261,7 @@ check('Settings Search 扩展中文提示（沙盒）', translateString('No sett
 // ---------------------------------------------------------------------------
 const staticCases = [
   ['Run commands in sandbox; ask before sensitive operations.', '在沙盒中运行命令；执行敏感操作前询问。'],
-  ['Forked conversation ready', '派生的对话已就绪'],
+  ['Forked conversation ready', '对话分支已就绪'],
   ['Organization prepaid AI credits are empty', '组织预付 AI 点数已用尽'],
   ['Pay-as-you-go usage is not enabled', '未启用按量付费'],
   ['Get more access', '获取更多额度'],
@@ -344,7 +344,7 @@ for (const [en, zh] of dynamicCases) {
   ]);
   check('Your Plan 兄弟 div 堆栈不触发组合句误拼', tryCombinedSentenceTranslation(planStack), false);
   translateNode(planStack);
-  check('Your Plan 兄弟 div 堆栈首项翻译', planStack.childNodes[0].textContent, '当前方案：Pro');
+  check('Your Plan 兄弟 div 堆栈首项翻译', planStack.childNodes[0].textContent, '当前套餐：Pro');
   check('Your Plan 兄弟 div 堆栈次项 Manage Subscription 正常翻译', planStack.childNodes[1].textContent, '管理订阅计划');
 
   const spanPair = mockEl('div', [
