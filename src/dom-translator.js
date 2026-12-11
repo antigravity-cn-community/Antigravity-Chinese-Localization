@@ -79,14 +79,14 @@
   const TRAIL_PUNC_REGEX = /(\.\.\.|…|\.|\?|!|:|：|？|！|。)$/;
   const SHORTCUT_OP_LABELS = { 'Add shortcut': '添加快捷键', 'Remove shortcut': '移除快捷键', Shortcut: '快捷键' };
   const GREETING_RULES = [
-    [/^Hey there,\s*what should we build today\?$/i, () => '嘿，今天想构建点什么？'],
-    [/^Hey\s+(.+?),\s*what should we build today\?$/i, (n) => '嘿，' + n + '，今天想构建点什么？'],
-    [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, (n) => '欢迎回来，' + n + '。我们从哪里继续？'],
-    [/^Welcome back\.\s*Where should we pick up\?$/i, () => '欢迎回来。我们从哪里继续？'],
-    [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => '很高兴见到你，' + n + '。接下来做什么？'],
-    [/^Good to see you\.\s*What's next\?$/i, () => '很高兴见到你。接下来做什么？']
+    [/^Hey there,\s*what should we build today\?$/i, () => '今天想做点什么？'],
+    [/^Hey\s+(.+?),\s*what should we build today\?$/i, (n) => n + '，今天想做点什么？'],
+    [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, (n) => '欢迎回来，' + n + '。今天想从哪儿继续？'],
+    [/^Welcome back\.\s*Where should we pick up\?$/i, () => '欢迎回来。今天想从哪儿继续？'],
+    [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, (n) => n + '，接下来想做什么？'],
+    [/^Good to see you\.\s*What's next\?$/i, () => '接下来想做什么？']
   ];
-  const PLAN_MAP = { 'antigravity starter quota': 'Antigravity 入门配额' };
+  const PLAN_MAP = { 'antigravity starter quota': 'Antigravity 入门版配额' };
   const TIER_MAP = { low: '低', medium: '中', high: '高', xhigh: '极高', 'extra high': '极高', extra: '极高', max: '最高' };
   const SURFACE_MAP = { remote: '远程', 'personal agents': '个人智能体', 'team agents': '团队智能体', cloud: '云端' };
   const ENV_MAP = { remote: '远程', local: '本地', cloud: '云端', sandbox: '沙盒' };
@@ -402,7 +402,7 @@
       // ===== 账号方案提示（Your Plan: xxx） =====
           const mYourPlan = /^Your Plan:\s*(.+)$/i.exec(trimmed);
           if (mYourPlan) {
-            const fixed = '当前方案：' + (PLAN_MAP[mYourPlan[1].trim().toLowerCase()] || mYourPlan[1]);
+            const fixed = '当前套餐：' + (PLAN_MAP[mYourPlan[1].trim().toLowerCase()] || mYourPlan[1]);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -425,7 +425,7 @@
               });
               const parts = models.split(/\s+and\s+/i);
               const modelsCn = parts.length === 2 ? parts.join(' 与 ') : parts.join('、');
-              return modelsCn + ' 现已在付费 Pro 与 Ultra 方案中提供。自 ' + cn + '起，你当前方案将不再提供第三方模型访问。';
+              return modelsCn + ' 现已包含在 Pro 和 Ultra 付费套餐中。从 ' + cn + '起，当前套餐将无法使用第三方模型。';
             }).apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
@@ -493,7 +493,7 @@
     [null, (trimmed, text) => {
       let _rx;
       if ((_rx = /^(.*?\S)\s+(?:is|are)\s+not available (?:on|in) your (?:current )?plan\.$/i.exec(trimmed))) {
-            const fixed = ((_m, model) => model + ' 在你当前方案中不可用。').apply(null, _rx);
+            const fixed = ((_m, model) => '当前套餐不支持 ' + model + '。').apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -609,7 +609,7 @@
       
             const overageMatch = rest.match(/(?:^|\s+)To continue using this model now,\s*enable AI Credit overages\.?$/i);
             if (overageMatch) {
-              overagePart = '若要立即继续使用此模型，请开启 AI 点数超限使用。';
+              overagePart = '要继续使用此模型，请开启“配额用尽后使用 AI 点数”。';
               rest = rest.slice(0, rest.length - overageMatch[0].length).trim();
             }
       
@@ -617,7 +617,7 @@
               const refreshMatch = rest.match(/^Your plan['’]s baseline quota will refresh on\s+(.+?)\.?$/i);
               const fiveHourMatch = rest.match(/^Your 5-hour usage limit has been reached\.(?:\s+It will refresh on\s+(.+?)\.?)?$/i);
               if (refreshMatch) {
-                refreshPart = `您当前方案的基础配额将于 ${refreshMatch[1].trim()} 刷新。`;
+                refreshPart = `当前套餐的基础配额将于 ${refreshMatch[1].trim()} 刷新。`;
                 rest = '';
               } else if (fiveHourMatch) {
                 refreshPart = fiveHourMatch[1]
@@ -1768,7 +1768,7 @@
     [["select"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^Select model,\s*current:\s*(.+)$/i.exec(trimmed))) {
-            const fixed = ((_m, m) => '选择模型，当前为: ' + m).apply(null, _rx);
+            const fixed = ((_m, m) => '选择模型，当前为 ' + m).apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -2362,7 +2362,7 @@
             const name = presetSelector[1].trim();
             const builtin = /^(auto|auto \(preview\)|default|turbo(?: mode)?|request review|custom|strict)$/i.test(name);
             const label = builtin ? (lowerDictionary.get(name.toLowerCase()) || name) : name;
-            const fixed = '智能体权限预设选择器，当前：' + label;
+            const fixed = '选择智能体权限预设，当前为' + (/^[\u3400-\u9fff]/.test(label) ? '' : ' ') + label;
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -3452,7 +3452,7 @@
     [["__digit__"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^(\d+)\s+threads?\s+open$/i.exec(trimmed))) {
-            const fixed = applyAnchoredMatch(_rx, '$1 个线程进行中');
+            const fixed = applyAnchoredMatch(_rx, '已打开 $1 个讨论串');
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -3948,7 +3948,7 @@
     [["forked"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^Forked from (.+)$/.exec(trimmed))) {
-            const fixed = ((_m, src) => '分叉自 ' + src).apply(null, _rx);
+            const fixed = ((_m, src) => '分支来源：' + src).apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -4346,7 +4346,7 @@
     [["reply"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^Reply in thread to (.+)$/.exec(trimmed))) {
-            const fixed = ((_m, user) => '在线程中回复 ' + user).apply(null, _rx);
+            const fixed = ((_m, user) => '在讨论串中回复 ' + user).apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -4437,7 +4437,7 @@
     [["thread"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^Thread:\s*(.+)$/.exec(trimmed))) {
-            const fixed = ((_m, title) => '线程：' + title).apply(null, _rx);
+            const fixed = ((_m, title) => '讨论串：' + title).apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -4446,7 +4446,7 @@
       if (/^(Thread|Topic)\s+(?=[A-Za-z0-9_#-]{1,64}$)(?=[A-Za-z0-9_#-]*[\d_#-])([A-Za-z0-9_#-]+)$/.test(trimmed)) {
             const fixed = trimmed.replace(
               /^(Thread|Topic)\s+([A-Za-z0-9_#-]{1,64})$/,
-              (_m, kind, id) => (kind === 'Thread' ? '线程 ' : '主题 ') + id
+              (_m, kind, id) => (kind === 'Thread' ? '讨论串 ' : '主题 ') + id
             );
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
@@ -4921,15 +4921,15 @@
       // v2.37.0 与 Issue #110 动态规则（全部采用函数式替换以确保 $ 字符安全）
           const mAvailPlan = trimmed.match(/^Available on (paid )?([^.\r\n]{2,80}) plans?(?:(\.\s+Not included with your current plan\.?)|(\.))$/);
           if (mAvailPlan && (mAvailPlan[3] || mAvailPlan[1] || /\b(?:Google\s+AI|Pro|Ultra|Enterprise|Business|Team)\b/.test(mAvailPlan[2]))) {
-            const paidPrefix = mAvailPlan[1] ? '付费版 ' : ' ';
+            const planType = mAvailPlan[1] ? ' 付费套餐' : ' 套餐';
             const plansCn = mAvailPlan[2]
               .replace(/,\s+and\b/g, ' 和')
               .replace(/\band\b/g, '和')
               .replace(/,\s+or\b/g, ' 或')
               .replace(/\bor\b/g, '或');
             const fixed = mAvailPlan[3]
-              ? '仅适用于' + paidPrefix + plansCn + ' 套餐，当前套餐未包含。'
-              : '仅适用于' + paidPrefix + plansCn + ' 套餐。';
+              ? '此模型包含在 ' + plansCn + planType + '中。你当前的套餐不含此模型。'
+              : '此模型包含在 ' + plansCn + planType + '中。';
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -4945,7 +4945,7 @@
     [["you"], (trimmed, text) => {
       let _rx;
       if ((_rx = /^You don['’]t have access to this ([^\r\n]{1,60}) link, so its title couldn['’]t be added\.$/.exec(trimmed))) {
-            const fixed = ((_m, provider) => '你没有此 ' + provider + ' 链接的访问权限，因此无法添加其标题。').apply(null, _rx);
+            const fixed = ((_m, provider) => '你没有访问此 ' + provider + ' 链接的权限，因此无法添加标题。').apply(null, _rx);
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
@@ -8169,10 +8169,11 @@
     return false;
   }
 
-  // 4) FileTitle（E2）中的真实文件名与相对目录路径（<Ntb>）：严格区分 <JJ> 与 <AZ>/dA(stroke-[1.5])，放行 Fcd 产物 overrideLabel
+  // 4) FileTitle（E2）中的真实文件名与相对目录路径（<Ntb>）：区分带 file URI 的图标语义与新版裸文件名形态
   function isFileTitlePathOrNameSelf(cur) {
-    if (!cur || cur.nodeType !== Node.ELEMENT_NODE || !cur.parentElement || !hasAttr(cur.parentElement, 'data-file-uri')) {
-      return false;
+    if (!cur || cur.nodeType !== Node.ELEMENT_NODE) return false;
+    if (!cur.parentElement || !hasAttr(cur.parentElement, 'data-file-uri')) {
+      return Boolean(cur.getAttribute && cur.getAttribute('data-testid') === 'file-title-name');
     }
     const tag = (cur.tagName || '').toUpperCase();
     if (tag === 'DIV') {
@@ -8296,6 +8297,9 @@
     'original conversation', '原对话',
     'deleted conversation', '已删除的对话'
   ]);
+  const FORK_PARENT_PREFIXES = new Set([
+    'Forked from', '派生自', '分叉自', '分支来源'
+  ]);
   const V239_PROTECTED_USER_TESTIDS = new Set([
     'comment-card-text',
     'pill-comment-anchor-text',
@@ -8368,7 +8372,7 @@
           return true;
         }
         // Fork 横幅 "Forked from" 紧邻的父对话标题按钮（放行通用占位文案）
-        if (tag === 'BUTTON' && (prevTxt === 'Forked from' || prevTxt === '派生自')) {
+        if (tag === 'BUTTON' && FORK_PARENT_PREFIXES.has(prevTxt)) {
           const btnTxt = readElementLabelWithoutIcons(cur).trim().toLowerCase();
           return Boolean(btnTxt) && !FORK_PARENT_WHITELIST.has(btnTxt);
         }

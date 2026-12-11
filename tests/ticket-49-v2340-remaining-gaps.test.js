@@ -197,11 +197,11 @@ check('其他 Add 文本保留', translateString('Add My Private Connector'), 'A
 // 3. 设置描述模板规则（上游 055ca22 未覆盖）
 // -----------------------------------------------------------------------------
 console.log('--- 3. 设置描述模板规则 ---');
-check('项目外对话设置（projects）', translateString('Settings for conversations outside of projects.'), '项目之外对话的设置。');
-check('项目外对话设置（workspaces 变体）', translateString('Settings for conversations outside of workspaces.'), '工作区之外对话的设置。');
+check('项目外对话设置（projects）', translateString('Settings for conversations outside of projects.'), '项目外对话的设置。');
+check('项目外对话设置（workspaces 变体）', translateString('Settings for conversations outside of workspaces.'), '工作区外对话的设置。');
 check('项目外对话设置（folders 变体）', translateString('Settings for conversations outside of folders.'), '文件夹之外对话的设置。');
 check('项目外对话设置（conversations 变体）', translateString('Settings for conversations outside of conversations.'), '对话之外对话的设置。');
-check('项目外智能体设置与权限', translateString('Agent settings and permissions for conversations outside of projects.'), '项目之外对话的智能体设置与权限。');
+check('项目外智能体设置与权限', translateString('Agent settings and permissions for conversations outside of projects.'), '项目外对话的智能体设置和权限。');
 check(
   '旧措辞（外部…配置）不再出现',
   translateString('Agent settings and permissions for conversations outside of projects.') === '项目外部对话的智能体设置和权限配置。',

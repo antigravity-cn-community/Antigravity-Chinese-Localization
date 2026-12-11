@@ -290,7 +290,7 @@ check('步骤计划卡片进度: Plan, 2 of 5 steps done', translateString('Plan
 check('步骤计划失败摘要: 2/5 steps · 1 failed. Show plan', translateString('2/5 steps · 1 failed. Show plan'), '2/5 步 · 1 失败。显示计划');
 check('Remote SSH 登录归属动态提示', translateString("You're signing in on devbox. Your sign-in stays on that machine."), '你正在 devbox 上登录。登录状态将保存在该机器上。');
 check('顶配 Google AI Ultra 订阅状态说明汉化', translateString('You are subscribed to the best Google AI plan.'), '您已订阅最高等级的 Google AI 计划。');
-check('账户页 Your Plan 动态等级名称汉化', translateString('Your Plan: Google AI Ultra'), '您的计划：Google AI Ultra');
+check('账户页 Your Plan 动态等级名称汉化', translateString('Your Plan: Google AI Ultra'), '当前套餐：Google AI Ultra');
 check('Orchestrator (Carbon) 悬浮说明气泡汉化', translateString('Carbon that may offload routine steps to Hydrogen. Same Carbon-level quality, fewer tokens used.'), '由 Carbon 主导，可将常规步骤分流至 Hydrogen 执行。保持 Carbon 级输出质量，消耗更少 Token。');
 check('Orchestrator (Argon) 悬浮说明气泡汉化', translateString('Argon that may offload routine steps to Hydrogen. Same Argon-level quality, fewer tokens used.'), '由 Argon 主导，可将常规步骤分流至 Hydrogen 执行。保持 Argon 级输出质量，消耗更少 Token。');
 check('Orchestrator 动态模型组合正则兜底', translateString('Oxygen that may offload routine steps to Hydrogen. Same Oxygen-level quality, fewer tokens used.'), '由 Oxygen 主导，可将常规步骤分流至 Hydrogen 执行。保持 Oxygen 级输出质量，消耗更少 Token。');

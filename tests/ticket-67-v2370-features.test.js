@@ -89,35 +89,35 @@ const { translateString, translateNode } = loadTranslatorSandbox();
 
 const staticChecks = [
   // Issue #110 & 模型选择器套餐锁定/升级引导
-  ['Paid Pro', '付费版 Pro'],
-  ['Paid Ultra', '付费版 Ultra'],
-  ['Upgrade for access', '升级以获取访问权限'],
-  ['Not available on your plan', '当前套餐暂不支持'],
+  ['Paid Pro', 'Pro 付费版'],
+  ['Paid Ultra', 'Ultra 付费版'],
+  ['Upgrade for access', '升级套餐后可用'],
+  ['Not available on your plan', '当前套餐不包含以下模型'],
   [', not available, opens in your browser', '，暂不可用，将在浏览器中打开'],
   ['(opens in your browser)', '（将在浏览器中打开）'],
   [' (opens in your browser)', ' （将在浏览器中打开）'],
   [
     'Available on paid Google AI Pro and Ultra plans. Not included with your current plan.',
-    '仅适用于付费版 Google AI Pro 和 Ultra 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Pro 和 Ultra 付费套餐中。你当前的套餐不含此模型。',
   ],
-  ['Starter Quota', '入门配额'],
-  ['Higher limits on AI Pro', '升级 AI Pro 获取更高额度'],
-  ['Start paid Pro for Argon & Neon', '开通付费版 Pro 以使用 Argon & Neon'],
-  ['Higher limits on AI Ultra', '升级 AI Ultra 获取更高额度'],
+  ['Starter Quota', '入门版配额'],
+  ['Higher limits on AI Pro', 'AI Pro 的用量上限更高'],
+  ['Start paid Pro for Argon & Neon', '开通 Pro 付费版即可使用 Argon 和 Neon'],
+  ['Higher limits on AI Ultra', 'AI Ultra 的用量上限更高'],
   ['Upgrade to AI Pro', '升级至 AI Pro'],
   ['Upgrade to AI Ultra', '升级至 AI Ultra'],
   ['Upgrade to Google AI Pro', '升级至 Google AI Pro'],
   ['Upgrade to Google AI Ultra', '升级至 Google AI Ultra'],
-  ['Upgrade for highest rate limits', '升级以获取最高速率限额'],
+  ['Upgrade for highest rate limits', '升级可获得最高请求限额'],
   ['View plans', '查看套餐'],
 
   // 远程自动化对话卡片与编辑入口
   ['Edit in chat', '在对话中编辑'],
-  ['Set up remote automation in chat', '在对话中设置远程自动化'],
-  ['Set up or change a remote automation in chat', '在对话中设置或修改远程自动化'],
+  ['Set up remote automation in chat', '通过对话设置远程自动化任务'],
+  ['Set up or change a remote automation in chat', '通过对话设置或修改远程自动化任务'],
   [
     'Describe what should run and when — the agent will ask any follow-up questions and configure the schedule for you.',
-    '描述要运行的任务及时间，智能体会补充询问细节并为你配置计划调度。',
+    '说明要做什么、何时运行。智能体会按需追问，并帮你设好运行时间。',
   ],
   ['Set up in chat', '在对话中设置'],
 
@@ -125,12 +125,12 @@ const staticChecks = [
   ['People', '成员'],
   ['1 person', '1 人'],
   ['1 other', '其他 1 人'],
-  ['Remove your reaction', '移除你的回应'],
+  ['Remove your reaction', '撤回自己的表情回应'],
   ['Thumbs up', '赞'],
   ['Thumbs down', '踩'],
-  ['Thread link copied', '已复制线程链接'],
-  ['Copy thread link', '复制线程链接'],
-  ['Copied thread link', '已复制线程链接'],
+  ['Thread link copied', '已复制讨论串链接'],
+  ['Copy thread link', '复制讨论串链接'],
+  ['Copied thread link', '已复制讨论串链接'],
   ['Quoted message', '引用的消息'],
 
   // 插件主题、登录状态、通用链接标题错误与沙盒预览报错
@@ -140,9 +140,9 @@ const staticChecks = [
   ['Adding...', '正在添加...'],
   ['Enabling...', '正在启用...'],
   ['Unnamed Theme', '未命名主题'],
-  ["Couldn't load link title", '无法加载链接标题'],
-  ["You don't have access to this link, so its title couldn't be added.", '你没有此链接的访问权限，因此无法添加其标题。'],
-  ["Timed out fetching the link's title.", '获取链接标题超时。'],
+  ["Couldn't load link title", '无法读取链接标题'],
+  ["You don't have access to this link, so its title couldn't be added.", '你没有访问此链接的权限，因此无法添加标题。'],
+  ["Timed out fetching the link's title.", '读取链接标题超时。'],
   ["Couldn't fetch the link's title.", '无法获取链接标题。'],
   ['Too many queued sandbox preview requests', '沙盒预览请求排队过多'],
   ['Server-Sent Events are not supported in sandbox preview', '沙盒预览暂不支持 Server-Sent Events'],
@@ -162,31 +162,31 @@ const dynamicChecks = [
   // Issue #110 套餐泛化规则（覆盖单/多套餐、是否含 paid、or/牛津逗号、单句变体及 $& 字符安全）
   [
     'Available on paid Google AI Ultra plan. Not included with your current plan.',
-    '仅适用于付费版 Google AI Ultra 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Ultra 付费套餐中。你当前的套餐不含此模型。',
   ],
   [
     'Available on paid Google AI Pro plan. Not included with your current plan.',
-    '仅适用于付费版 Google AI Pro 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Pro 付费套餐中。你当前的套餐不含此模型。',
   ],
   [
     'Available on Google AI Pro and Ultra plans. Not included with your current plan.',
-    '仅适用于 Google AI Pro 和 Ultra 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Pro 和 Ultra 套餐中。你当前的套餐不含此模型。',
   ],
   [
     'Available on paid Google AI Pro or Ultra plans. Not included with your current plan.',
-    '仅适用于付费版 Google AI Pro 或 Ultra 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Pro 或 Ultra 付费套餐中。你当前的套餐不含此模型。',
   ],
   [
     'Available on paid Google AI Pro, Ultra, and Enterprise plans. Not included with your current plan.',
-    '仅适用于付费版 Google AI Pro, Ultra 和 Enterprise 套餐，当前套餐未包含。',
+    '此模型包含在 Google AI Pro, Ultra 和 Enterprise 付费套餐中。你当前的套餐不含此模型。',
   ],
   [
     'Available on paid Google AI Pro and Ultra plans.',
-    '仅适用于付费版 Google AI Pro 和 Ultra 套餐。',
+    '此模型包含在 Google AI Pro 和 Ultra 付费套餐中。',
   ],
   [
     'Available on paid Plan $& and Ultra plans. Not included with your current plan.',
-    '仅适用于付费版 Plan $& 和 Ultra 套餐，当前套餐未包含。',
+    '此模型包含在 Plan $& 和 Ultra 付费套餐中。你当前的套餐不含此模型。',
   ],
 
   // 通用提供商链接标题解析错误
@@ -194,11 +194,11 @@ const dynamicChecks = [
   ["Couldn't load Linear $1 link title", '无法加载 Linear $1 链接标题'],
   [
     "You don't have access to this Google Drive link, so its title couldn't be added.",
-    '你没有此 Google Drive 链接的访问权限，因此无法添加其标题。',
+    '你没有访问此 Google Drive 链接的权限，因此无法添加标题。',
   ],
   [
     "You don't have access to this Figma $& link, so its title couldn't be added.",
-    '你没有此 Figma $& 链接的访问权限，因此无法添加其标题。',
+    '你没有访问此 Figma $& 链接的权限，因此无法添加标题。',
   ],
   ["Timed out fetching the Google Drive link's title.", '获取 Google Drive 链接标题超时。'],
   ["Couldn't fetch the Notion link's title.", '无法获取 Notion 链接标题。'],
@@ -338,12 +338,12 @@ check('extracted/dist/ideInstall/wizardPreload.js 纯 LF 且单引擎起止标�
 check(
   'extracted/dist/preload.js 包含 v2.37.0 mcpAppViews IPC 与新增汉化规则',
   preloadJs.includes('MCP_APP_VIEWS_ARG') &&
-    preloadJs.includes('付费版 Pro') &&
-    preloadJs.includes('升级以获取访问权限') &&
-    preloadJs.includes('在对话中设置或修改远程自动化') &&
-    preloadJs.includes('移除你的回应') &&
-    wizardPreloadJs.includes('付费版 Pro') &&
-    wizardPreloadJs.includes('在对话中设置或修改远程自动化'),
+    preloadJs.includes('Pro 付费版') &&
+    preloadJs.includes('升级套餐后可用') &&
+    preloadJs.includes('通过对话设置或修改远程自动化任务') &&
+    preloadJs.includes('撤回自己的表情回应') &&
+    wizardPreloadJs.includes('Pro 付费版') &&
+    wizardPreloadJs.includes('通过对话设置或修改远程自动化任务'),
   true
 );
 

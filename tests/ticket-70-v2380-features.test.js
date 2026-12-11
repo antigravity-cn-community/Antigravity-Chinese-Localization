@@ -246,12 +246,12 @@ const staticCases = [
   ['Clear answers', '回答清晰'],
   ['Accurate', '回答准确'],
   ['Never used', '从未使用'],
-  ['Compacted since the last response; counts update after the next one.', '自上次回复后已压缩；计数将在下次回复后更新。'],
+  ['Compacted since the last response; counts update after the next one.', '上次回复后已压缩上下文，用量会在下次回复后更新。'],
   ['Skip (Esc), Skip All (Ctrl+Esc)', '跳过（Esc），全部跳过（Ctrl+Esc）'],
   ['Good voice call', '通话体验良好'],
   ['Bad voice call', '通话体验不佳'],
   ['Voice dictation error', '语音听写出错'],
-  ['Hide name and email', '隐藏姓名与邮箱'],
+  ['Hide name and email', '隐藏姓名和邮箱'],
   ['Seasonal touches', '节日氛围特效'],
   ['Hide snow', '隐藏飘雪'],
   ['The MCP App view crashed', 'MCP 应用视图已崩溃'],
@@ -291,7 +291,7 @@ const dynamicCases = [
   ['Changes take effect after restarting Antigravity 2.0.', '重启 Antigravity 2.0 后更改生效。'],
   ['Always allow Notion (still asks before deleting or sending)', '始终允许 Notion（删除或发送前仍会询问）'],
   ['Never allow Terminal', '永不允许 Terminal'],
-  ['Allow stays disabled until the host verifies this app. You can wait, retry, or deny.', '在主机完成此应用身份校验前，“允许”将保持禁用。您可以等待、重试或拒绝。'],
+  ['Allow stays disabled until the host verifies this app. You can wait, retry, or deny.', '主机验证此应用前，“允许”将保持禁用。你可以等待、重试或拒绝。'],
   ['Couldn’t verify this app with my.mac.local. Allow stays disabled — retry or deny.', '无法通过 my.mac.local 校验此应用。“允许”保持禁用——请重试或拒绝。'],
   ['· verified by macOS', '· 已由 macOS 验证'],
   ['Click again in Antigravity.', '请在 Antigravity 中再次点击。'],
@@ -316,8 +316,8 @@ const dynamicCases = [
   ['Clone from remote', '从远端克隆'],
   ['Clone from this computer', '从本机克隆'],
   ['Last used 12/4/2026', '上次使用：12/4/2026'],
-  ['Enter your server URL to connect an account.', '请输入您的服务器 URL 以连接账户。'],
-  ['Your connection expired. Enter your server hostname to reconnect.', '您的连接已过期，请输入您的服务器主机名以重新连接。'],
+  ['Enter your server URL to connect an account.', '请输入服务器 URL 以连接账户。'],
+  ['Your connection expired. Enter your server hostname to reconnect.', '连接已过期。请输入服务器主机名以重新连接。'],
   ['Screenshot of the target in the app', '目标界面在应用中的截图'],
   ['No server is listening on port 3000 inside the remote workspace. Start it, or ask the agent to, then retry.', '远程工作区内的端口 3000 上没有正在监听的服务。请启动服务（或让智能体启动）后重试。'],
   ['No server is listening on port 8080 inside the cloud workspace. Start it, or ask the agent to, then retry.', '云端工作区内的端口 8080 上没有正在监听的服务。请启动服务（或让智能体启动）后重试。'],
@@ -439,7 +439,7 @@ translateNode(chromeReq);
 check(
   '嵌套 <span><a> 浏览器子智能体 Chrome 提示合句',
   chromeReq.textContent,
-  '允许、询问或阻止智能体在浏览器中访问或直接读取的网站（与“常规 → 权限”共享同一列表）。浏览器子智能体需要启用 Google Chrome。'
+  '设置智能体在浏览器中访问或直接读取网站时，哪些可以放行、需要询问或应当拦截。这份列表与“通用 → 权限”共用。浏览器子智能体需要 Google Chrome。'
 );
 
 const skillRepl = mockEl('div', [
@@ -482,7 +482,7 @@ translateNode(sharedFooter);
 check(
   '站点访问权限共享列表页脚合句',
   sharedFooter.textContent,
-  '来自设置 → 常规 → 权限——此处的修改将同步更新唯一的共享列表。'
+  '从“设置 → 通用 → 权限”打开。在这里修改会同步到共用的网站列表。'
 );
 
 const btnPerm = mockEl('button', [], { 'aria-label': 'Permission for Slack' });

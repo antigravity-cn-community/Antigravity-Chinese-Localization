@@ -108,7 +108,7 @@ check('Administrator access (UAC) 汉化', translateString('Administrator access
 check('Grant administrator access for 汉化', translateString('Grant administrator access for'), '授予管理员权限至');
 check('Grant one-time administrator access 汉化', translateString('Grant one-time administrator access'), '授予一次性管理员权限');
 check('Requesting a one-time administrator (UAC) elevation 汉化', translateString('Requesting a one-time administrator (UAC) elevation'), '正在请求一次性管理员 (UAC) 权限提升');
-check('Yes, allow 汉化', translateString('Yes, allow'), '允许授权');
+check('Yes, allow 汉化', translateString('Yes, allow'), '允许');
 
 // 7. 自定义项、插件与技能
 console.log('\n--- 自定义项、插件与技能测试 ---');
@@ -134,7 +134,7 @@ console.log('\n--- 会话管理、暂存文件与比对器测试 ---');
 check('Pin this conversation 汉化', translateString('Pin this conversation'), '置顶此对话');
 check('Unpin this conversation 汉化', translateString('Unpin this conversation'), '取消置顶此对话');
 check('Rename this conversation 汉化', translateString('Rename this conversation'), '重命名此对话');
-check('Forked conversation 汉化', translateString('Forked conversation'), '派生的对话');
+check('Forked conversation 汉化', translateString('Forked conversation'), '对话分支');
 check('Scratch Files 汉化', translateString('Scratch Files'), '暂存文件');
 check('No scratch files 汉化', translateString('No scratch files'), '暂无暂存文件');
 check('Show Whitespace Changes 汉化', translateString('Show Whitespace Changes'), '显示空白字符变动');

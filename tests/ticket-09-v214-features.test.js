@@ -48,7 +48,7 @@ check('menu.js 包含 Split Right 汉化映射', menuSource.includes("'Split Rig
 check('menu.js 包含 Split Down 汉化映射', menuSource.includes("'Split Down': '向下分屏'"), true);
 check('menu.js 包含 Replace With New 汉化映射', menuSource.includes("'Replace With New': '替换为新建'"), true);
 check('menu.js 包含 Remove From Split 汉化映射', menuSource.includes("'Remove From Split': '从分屏中移除'"), true);
-check('menu.js 包含 Fork 汉化映射', menuSource.includes("'Fork': '派生'"), true);
+check('menu.js 包含 Fork 汉化映射', menuSource.includes("'Fork': '创建分支'"), true);
 
 // 4. 远程控制 (Remote Control) 汉化校验
 console.log('\n--- 远程控制 (Remote Control) 汉化校验 ---');

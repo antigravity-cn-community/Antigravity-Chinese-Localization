@@ -52,7 +52,7 @@ check('provisionSplash.js 架构文件存在 (2.17.0 新增)', fs.existsSync(pat
 console.log('\n--- 原生菜单 WSL 汉化校验 ---');
 const menuSource = fs.readFileSync(path.join(distDir, 'menu.js'), 'utf-8');
 check('menu.js 包含 Connect to WSL 翻译', menuSource.includes("'Connect to WSL': '连接到 WSL'"), true);
-check('menu.js 包含 Reopen Locally 翻译', menuSource.includes("'Reopen Locally': '本地重新打开'"), true);
+check('menu.js 包含 Reopen Locally 翻译', menuSource.includes("'Reopen Locally': '在本地重新打开'"), true);
 check('menu.js 具备 addItemToSubmenu 中英双向匹配回退', menuSource.includes('item.label === submenuLabel || (typeof menuTranslationMap !== "undefined" && item.label === menuTranslationMap[submenuLabel])'), true);
 check('menu.js setApplicationMenu 注入 translateMenu 包装', menuSource.includes("if (typeof translateMenu === 'function') { menu.items.forEach(translateMenu); } electron_1.Menu.setApplicationMenu(menu);"), true);
 
@@ -107,7 +107,7 @@ check('loadingOverlay.js 包含 加载文本或 SVG 图标', loadingSource.inclu
 console.log('\n--- Web UI 字典与动态正则校验 ---');
 const preloadSource = fs.readFileSync(path.join(distDir, 'preload.js'), 'utf-8');
 check('preload.js 包含 Connect to WSL', preloadSource.includes('"Connect to WSL": "连接到 WSL"'), true);
-check('preload.js 包含 Reopen Locally', preloadSource.includes('"Reopen Locally": "本地重新打开"'), true);
+check('preload.js 包含 Reopen Locally', preloadSource.includes('"Reopen Locally": "在本地重新打开"'), true);
 check('preload.js 包含 WSL Environment', preloadSource.includes('"WSL Environment": "WSL 环境"'), true);
 check('preload.js 包含 Distro 映射', preloadSource.includes('"Distro": "发行版"'), true);
 check('preload.js 包含 Distros 映射', preloadSource.includes('"Distros": "发行版"'), true);
