@@ -5,7 +5,7 @@
 ---
 
 <a id="unreleased-master"></a>
-## Unreleased (master) — 控制中心系统代理/环境变量隧道、macOS v2.40.0 免改包适配与设置改搜/自动化日程精修（修复 #160，整合 PR #159 `@Muzhen2000`、PR #158 `@renayorha`）
+## Unreleased (master) — 控制中心系统代理/环境变量隧道、macOS v2.40.0 免改包适配与设置改搜/自动化日程精修（修复 #160，整合 PR #159 `@Muzhen2000`、PR #158 `@renayorha`）、官方 v2.40.1 版本同步
 
 ### 1. 控制中心 GitHub 更新与下载原生代理支持（修复 Issue #160）
 - **零依赖自动识别系统代理与环境变量**：新增 `src/proxy-https.js` 并接入 `release-manager.js`，按优先级读取 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（严格遵守 `NO_PROXY` 绕过列表，自动跳过不支持的 `socks5://` 回落到可用 HTTP/系统代理），未配置环境变量时自动读取 **Windows 系统代理**（注册表 `HKCU\...\Internet Settings` 的 `ProxyEnable` / `ProxyServer` / `ProxyOverride`，含 15 秒缓存与单/分协议映射解析）与 **macOS 系统代理**（`scutil --proxy`），彻底解决 Clash 等代理工具开启系统代理模式时控制中心更新下载仍直连缓慢的问题。
@@ -23,6 +23,12 @@
 - **网络代理、安全鉴权与 ASAR/备份引擎加固（5 P1 + 4 P2）**：修复 `src/proxy-https.js` 在 `CONNECT` 握手期间 `req.destroy(err)` 与 `req.setTimeout` 未中止在途代理请求及延迟 TLS 握手、OS 代理缓存错误持久化和 `<local>` / IPv6 / CIDR / WinINet 空格分协议 / `DEP0123` 边界；修复 `src/http-security.js` 省略端口或尾随冒号绕过 `expectedPort` 及非规范 `Origin` 校验；修复 `src/backup-utils.js` `compareNormalizedVersionsDesc` 将预发布版排在正式版之前、`getAsarSha256Cached` TOCTOU 返回撕裂哈希或符号链接目标哈希（改为单句柄读取 + `ino` 校验与单次重试）、`isLocalizedAsar` 解包项漏扫，以及 `release-manager.js` `SHA256SUMS.txt` BOM/`./` 兼容与 `asar-version.js` 边界校验。
 - **DOM 翻译引擎与规则管线加固（7 P1 + 4 P2）**：修复 `translateNode` 剪枝导致受保护父节点内放行的 `queued-decorators` / `user-message-actions` / `project-header-offline` 漏翻、`update-confirm-modal` 7 层真实嵌套 `maxHops=6` 漏防、排队列表消息（`data-quotable="true"`）漏防、`formatAutomationSchedule` 小写/无 `on`/多段 IANA 时区/`· This computer` 后缀与混合区间问题、通配规则遮蔽与二次翻幂等破损、激活死代码 `cacheMiss()` 令 `longMissCache` 真正生效、清理 7 条冗余/遮蔽规则，并修复设置改搜无 `.remove()` 环境兼容、单字中文空格残留与 3-TextNode 站点数据重入守卫。
 - **控制中心 UI 状态机与 CI/测试门禁加固（6 P1 + 6 P2）**：修复 `index.html` `pendingReleaseInstall` 在 `idle` 时永久死锁、`/api/status` 400 校验错报离线并触发 2.5 秒重连风暴、`fetchLogs()` 并发重复行与代际回滚、`updateStatus()` 被覆盖误报断连、空自定义路径离线误判在线与冷启动顶栏卡死、`renderReleaseDownload()` 覆盖活跃安装态、错误面板不可关闭与进度刷新按钮残留、`loadReleases()` 空列表卡在加载中、Issue `#160` 代理报错被误判为「API 限流」以及镜像按钮状态失步；加固 `tests/run-all-tests.js` Windows 大小写环境变量清洗与超时 `SIGKILL` 兜底、`.github/workflows/ci.yml` `timeout-minutes: 20`，以及 `tests/verify-ready-asar.js` 双向 `extracted/dist/` 集合对账与精确字节读校验（词典 **`6,403` 键**，`DYNAMIC_RULES` 收敛为 **`763` 组**，`app.asar.ready` **`9,750,407` 字节 / `9.30 MiB`**，**89/89 组 TDD 100% ALL GREEN**）。
+
+### 5. 适配官方 Antigravity v2.40.1（版本元数据同步）
+- **官方 `v2.40.1` 与 `v2.40.0` 代码零差异**：对官方 `v2.40.1` 安装包解包出的 `app.asar` 与本地汉化版逐文件比对，**`1,197`** 个文件树完全一致，唯一差异为 `package.json` 版本号，汉化源无需改动。
+- **版本元数据同步**：更新 `localize.js` 的 `CURRENT_VERSION` / `RELEASE_VERSION`、`package.json`、`index.html` 控制中心版本与双语文档版本号，重建 `app.asar.ready`（`icon.ico` 保持 `--unpack` 外置）。
+- **部署链路与回归验证**：`--check-status` 返回 `isMatch: true`、`--auto-restore` 退出码 `0`（生成 `app.asar.bak`）；部署后解包验证 `dist/preload.js` 中文数 **`78,069`**、menu/tray/托盘译文完整，**89/89 组 TDD 100% ALL GREEN**。
+- **测试防回退**：`tests/ticket-74-v2400-features.test.js` 中硬编码的 `v2.40.0+` README 断言改为读取 `CURRENT_VERSION`，后续发版无需再手改测试。
 
 ---
 

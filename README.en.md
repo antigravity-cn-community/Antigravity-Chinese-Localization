@@ -13,7 +13,7 @@ Deep Localization & High-Performance Chinese Patch for Google Antigravity
 [![Node Runtime](https://img.shields.io/badge/Node.js-%3E%3D%2018.18.0-informational)](https://nodejs.org/)
 [![license](https://img.shields.io/github/license/antigravity-cn-community/Antigravity-Chinese-Localization)](LICENSE)
 
-A high-performance, non-destructive deep Chinese localization patch for **Google Antigravity v2.40.0+**, co-maintained by **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)**:
+A high-performance, non-destructive deep Chinese localization patch for **Google Antigravity v2.40.1+**, co-maintained by **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)**:
 
 - **Full-Stack Coverage**: `6,403` zero-duplicate UI entries + `763` first-token-bucketed dynamic rules + native main-process patches covering the Mode-Based Model Selector, Workspace/Local Chrome Live Browser & Computer Subagent Watch Live, Project Invitations, Org Policies & Cross-Device Plugin Sync, 24-Hour Automation Schedules, Queued Message Drag & Rewind Steps, ABFS Workspaces, Conversation Forking, Settings Search Chinese quick-chips, and PixelBots.
 - **Absolute Physical Immunity**: Mutates leaf `TextNode` values only (`1.68M QPS` baseline throughput, `4.24x` long-prose speedup) — zero intrusion into code editors, 10 file/directory picker surfaces, user inputs, AI Markdown chat bodies, HTML artifact comments, project invite/agent names, rewind summaries, active update-modal titles, model names, or thinking chains.

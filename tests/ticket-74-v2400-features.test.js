@@ -140,7 +140,7 @@ check('package.json version >= 2.40.0', compareSemver(rootPkg.version, '2.40.0')
 check('extracted/package.json version >= 2.40.0', compareSemver(extPkg.version, '2.40.0') >= 0, true);
 check('app.asar.ready version >= 2.40.0', compareSemver(readyAsarVer, '2.40.0') >= 0, true);
 check('index.html 控制中心版本号 >= 2.40.0', Boolean(indexVer) && compareSemver(indexVer, '2.40.0') >= 0, true);
-check('README.md 与 README.en.md 同步 v2.40.0+', readmeZh.includes('v2.40.0+') && readmeEn.includes('v2.40.0+'), true);
+check('README.md 与 README.en.md 同步 v' + curVer + '+', readmeZh.includes('v' + curVer + '+') && readmeEn.includes('v' + curVer + '+'), true);
 check('docs/architecture.md 与 architecture.en.md 同步 v2.40.0', archZh.includes('v2.40.0') && archEn.includes('v2.40.0'), true);
 check(
   'extractChangelogSection 精确提取 2.40.0 发布说明',
