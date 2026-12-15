@@ -3203,13 +3203,19 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/settings' && req.method === 'POST') {
       const params = await readJsonBody(req, { allowEmpty: false });
-      if (typeof params.autoTranslateNewConversationTitles !== 'boolean') {
+      const { autoTranslateNewConversationTitles, titleExcludeKeywords } = params;
+      if (autoTranslateNewConversationTitles === undefined && titleExcludeKeywords === undefined) {
+        throw httpError('请提供要更新的会话标题翻译设置', 400);
+      }
+      if (autoTranslateNewConversationTitles !== undefined && typeof autoTranslateNewConversationTitles !== 'boolean') {
         throw httpError('参数 autoTranslateNewConversationTitles 必须是布尔值', 400);
       }
+      if (titleExcludeKeywords !== undefined &&
+          !(Array.isArray(titleExcludeKeywords) && titleExcludeKeywords.every(entry => typeof entry === 'string'))) {
+        throw httpError('参数 titleExcludeKeywords 必须是字符串数组', 400);
+      }
       const settings = await writeLock.tryRun(
-        () => writeLocalizerSettings({
-          autoTranslateNewConversationTitles: params.autoTranslateNewConversationTitles,
-        }),
+        () => writeLocalizerSettings({ autoTranslateNewConversationTitles, titleExcludeKeywords }),
         { owner: 'settings', conflictMessage: '当前已有任务正在进行，请稍候重试' }
       );
       log(

@@ -1075,7 +1075,8 @@ electron_1.app.on('activate', () => {
   }
 
   const SETTINGS_FILE_NAME = ".antigravity-cn-localizer.json";
-  const DEFAULT_LOCALIZER_SETTINGS = Object.freeze({"autoTranslateNewConversationTitles":true,"titleTranslationProvider":"google-free"});
+  const DEFAULT_LOCALIZER_SETTINGS = Object.freeze({"autoTranslateNewConversationTitles":true,"titleTranslationProvider":"google-free","titleExcludeKeywords":[]});
+  Object.freeze(DEFAULT_LOCALIZER_SETTINGS.titleExcludeKeywords);
   const DEFAULT_GOOGLE_TRANSLATE_ENDPOINTS = Object.freeze(["https://translate.googleapis.com/translate_a/single","https://translate.google.com/translate_a/single"]);
 
   const fs = require('node:fs');
@@ -1089,33 +1090,58 @@ electron_1.app.on('activate', () => {
   return path.join(baseDir, SETTINGS_FILE_NAME);
 }
 
+  function normalizeExcludeKeywords(list) {
+  if (!Array.isArray(list)) return [];
+  const keywords = [];
+  const seen = new Set();
+  for (const entry of list) {
+    if (typeof entry !== 'string') continue;
+    const keyword = entry.trim().slice(0, 64).trimEnd();
+    const key = keyword.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    keywords.push(keyword);
+    if (keywords.length === 100) break;
+  }
+  return keywords;
+}
+
   function readLocalizerSettings({ homeDir, fsImpl = fs } = {}) {
-  const defaults = { ...DEFAULT_LOCALIZER_SETTINGS };
+  const defaults = { ...DEFAULT_LOCALIZER_SETTINGS, titleExcludeKeywords: [] };
+  const disabled = { ...defaults, autoTranslateNewConversationTitles: false };
   const filePath = getSettingsFilePath(homeDir);
+  let stat;
   try {
-    const stat = fsImpl.lstatSync(filePath);
-    if (stat.isSymbolicLink() || !stat.isFile()) {
-      return defaults;
-    }
+    stat = fsImpl.lstatSync(filePath);
+  } catch (err) {
+    return err && err.code === 'ENOENT' ? defaults : disabled;
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) return disabled;
+  try {
     const raw = fsImpl.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return defaults;
+      return disabled;
+    }
+    const { autoTranslateNewConversationTitles, titleExcludeKeywords } = parsed;
+    if (autoTranslateNewConversationTitles !== undefined && typeof autoTranslateNewConversationTitles !== 'boolean') {
+      return disabled;
+    }
+    if (titleExcludeKeywords !== undefined &&
+        !(Array.isArray(titleExcludeKeywords) && titleExcludeKeywords.every(entry => typeof entry === 'string'))) {
+      return disabled;
     }
     return {
-      autoTranslateNewConversationTitles:
-        typeof parsed.autoTranslateNewConversationTitles === 'boolean'
-          ? parsed.autoTranslateNewConversationTitles
-          : defaults.autoTranslateNewConversationTitles,
-      // 当前默认且唯一内置的翻译引擎为免费谷歌翻译（google-free）
-      titleTranslationProvider: 'google-free',
+      ...defaults,
+      autoTranslateNewConversationTitles: autoTranslateNewConversationTitles ?? defaults.autoTranslateNewConversationTitles,
+      titleExcludeKeywords: normalizeExcludeKeywords(titleExcludeKeywords),
     };
   } catch (_) {
-    return defaults;
+    return disabled;
   }
 }
 
-  function shouldTranslateConversationTitle(title) {
+  function shouldTranslateConversationTitle(title, excludeKeywords = []) {
   if (typeof title !== 'string') return false;
   const trimmed = title.trim();
   if (!trimmed || trimmed.length > 160) return false;
@@ -1123,7 +1149,8 @@ electron_1.app.on('activate', () => {
   if (!/[a-zA-Z]/.test(trimmed)) return false;
   if (/^(?:https?|file|vscode-remote):\/\/\S+$/i.test(trimmed)) return false;
   if (/^(?:[a-zA-Z]:[\\/]|\\\\|\/[\w.-]+\/)\S*$/.test(trimmed)) return false;
-  return true;
+  const lowerTitle = trimmed.toLowerCase();
+  return !normalizeExcludeKeywords(excludeKeywords).some(keyword => lowerTitle.includes(keyword.toLowerCase()));
 }
 
   function parseGoogleTranslateSinglePayload(payload) {
@@ -1138,6 +1165,29 @@ electron_1.app.on('activate', () => {
     }
   }
   return out.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+  function parseRetryAfterMs(headerValue, nowMs = Date.now()) {
+  if (typeof headerValue !== 'string') return 0;
+  const value = headerValue.trim();
+  let delayMs;
+  if (/^\d+$/.test(value)) {
+    delayMs = Number(value) * 1000;
+  } else {
+    const date = new Date(value.endsWith(' GMT') ? value : value + ' GMT');
+    if (!Number.isFinite(date.getTime()) || !Number.isFinite(nowMs)) return 0;
+    // 核对 HTTP 日期格式，避免 Date.parse 把负数、小数或无效日期自动修正。
+    const utc = date.toUTCString();
+    if (value !== utc) {
+      const [weekday, day, month, year, time] = utc.split(' ');
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const rfc850 = `${weekdays[date.getUTCDay()]}, ${day}-${month}-${year.slice(-2)} ${time} GMT`;
+      const asctime = `${weekday.slice(0, 3)} ${month} ${day.replace(/^0/, ' ')} ${time} ${year}`;
+      if (value !== rfc850 && value !== asctime) return 0;
+    }
+    delayMs = date.getTime() - nowMs;
+  }
+  return Math.min(300000, Math.max(1000, delayMs));
 }
 
   async function translateTextWithGoogleFree(
@@ -1180,9 +1230,21 @@ electron_1.app.on('activate', () => {
     try {
       const response = await fetchImpl(url.toString(), {
         method: 'GET',
+        credentials: 'omit',
         headers: { Accept: 'application/json' },
         ...(controller ? { signal: controller.signal } : {}),
       });
+      if (response && response.status === 429) {
+        const headers = response.headers;
+        const retryAfter = headers && (typeof headers.get === 'function'
+          ? headers.get('retry-after')
+          : headers['retry-after'] || headers['Retry-After']);
+        const err = new Error('免费谷歌翻译返回 HTTP 429');
+        err.status = 429;
+        err.isRateLimited = true;
+        err.retryAfterMs = parseRetryAfterMs(retryAfter);
+        throw err;
+      }
       if (!response || !response.ok) {
         lastError = new Error(`免费谷歌翻译返回 HTTP ${response ? response.status : 'unknown'}`);
         continue;
@@ -1194,6 +1256,7 @@ electron_1.app.on('activate', () => {
       }
       lastError = new Error('免费谷歌翻译返回空译文');
     } catch (err) {
+      if (err && (err.isRateLimited || err.status === 429)) throw err;
       lastError = err;
     } finally {
       if (timer) clearTimeout(timer);
@@ -1218,6 +1281,9 @@ electron_1.app.on('activate', () => {
   const observedNewIds = new Set();
   const inFlightIds = new Set();
   const failureCounts = new Map();
+  const rateLimitCounts = new Map();
+  let rateLimitedUntilMs = 0;
+  let consecutiveRateLimits = 0;
   let baselineCaptured = false;
   let running = false;
   let timer = null;
@@ -1278,9 +1344,30 @@ electron_1.app.on('activate', () => {
       return;
     }
 
+    const settings = readSettings();
+    if (!settings || settings.autoTranslateNewConversationTitles === false ||
+        !shouldTranslateConversationTitle(title, settings.titleExcludeKeywords)) return;
+
     inFlightIds.add(id);
     try {
-      const translatedRaw = await translateFn(title);
+      let translatedRaw;
+      try {
+        translatedRaw = await translateFn(title);
+      } catch (err) {
+        if (!err || !(err.isRateLimited || err.status === 429)) throw err;
+        consecutiveRateLimits++;
+        const expBackoffMs = Math.min(300000, 15000 * Math.pow(2, Math.min(consecutiveRateLimits - 1, 6)));
+        const waitMs = Math.max(Number.isFinite(err.retryAfterMs) ? err.retryAfterMs : 0, expBackoffMs);
+        rateLimitedUntilMs = now() + waitMs;
+        const count = (rateLimitCounts.get(id) || 0) + 1;
+        if (count >= 3) {
+          trackSetAdd(ignoredIds, id);
+          rateLimitCounts.delete(id);
+        } else {
+          trackMapSet(rateLimitCounts, id, count);
+        }
+        return 'rate-limited';
+      }
       const translated = typeof translatedRaw === 'string' ? translatedRaw.trim() : '';
       if (!translated || translated === title || !/[\u4e00-\u9fff]/.test(translated)) {
         const nextFailures = prevFailures + 1;
@@ -1291,10 +1378,9 @@ electron_1.app.on('activate', () => {
         return;
       }
 
-      const latestSettings = readSettings();
-      if (!latestSettings || latestSettings.autoTranslateNewConversationTitles === false) {
-        return;
-      }
+      consecutiveRateLimits = 0;
+      rateLimitedUntilMs = 0;
+      rateLimitCounts.delete(id);
 
       const latestResp = await rpcCall('GetConversation', { conversationId: id });
       const latestConv = (latestResp && latestResp.conversation) || latestResp;
@@ -1306,6 +1392,10 @@ electron_1.app.on('activate', () => {
         trackSetAdd(ignoredIds, id);
         return;
       }
+
+      const latestSettings = readSettings();
+      if (!latestSettings || latestSettings.autoTranslateNewConversationTitles === false ||
+          !shouldTranslateConversationTitle(latestTitle, latestSettings.titleExcludeKeywords)) return;
 
       await rpcCall('UpdateConversation', {
         conversationId: id,
@@ -1371,8 +1461,9 @@ electron_1.app.on('activate', () => {
       }
     }
 
-    for (let i = 0; i < conversations.length; i++) {
-      await processSingleConversation(conversations[i]);
+    if (now() < rateLimitedUntilMs) return;
+    for (const conversation of conversations) {
+      if (await processSingleConversation(conversation) === 'rate-limited') break;
     }
   }
 
