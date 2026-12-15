@@ -154,16 +154,22 @@ for (const mixedUnc of ['\\/127.0.0.1/c$', '/\\127.0.0.1/c$']) {
 {
   const tmpLaunch = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-t27-launch-'));
   try {
-    const exeName = process.platform === 'win32' ? 'Antigravity.exe' : 'antigravity';
-    fs.mkdirSync(path.join(tmpLaunch, exeName));
-    fs.mkdirSync(path.join(tmpLaunch, 'resources'));
-    fs.writeFileSync(path.join(tmpLaunch, 'resources', 'app.asar'), 'stub');
+    let customLaunchPath = tmpLaunch;
+    if (process.platform === 'darwin') {
+      customLaunchPath = path.join(tmpLaunch, 'Fake.app');
+      fs.mkdirSync(customLaunchPath);
+    } else {
+      const exeName = process.platform === 'win32' ? 'Antigravity.exe' : 'antigravity';
+      fs.mkdirSync(path.join(tmpLaunch, exeName));
+      fs.mkdirSync(path.join(tmpLaunch, 'resources'));
+      fs.writeFileSync(path.join(tmpLaunch, 'resources', 'app.asar'), 'stub');
+    }
     const launchHelper = `
       const http = require('http');
       const loc = require('./localize');
       loc.server.listen(0, '127.0.0.1', () => {
         const port = loc.server.address().port;
-        const body = JSON.stringify({ useDefault: false, customPath: ${JSON.stringify(tmpLaunch)} });
+        const body = JSON.stringify({ useDefault: false, customPath: ${JSON.stringify(customLaunchPath)} });
         const req = http.request({
           hostname: '127.0.0.1', port, path: '/api/launch', method: 'POST',
           headers: {
