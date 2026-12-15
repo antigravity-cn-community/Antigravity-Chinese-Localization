@@ -601,6 +601,38 @@ for (const [en, zh] of dynamicCases) {
   translateNode(mockEl('div', [otherTime, fileTitle]));
   check('普通时间和文件名不匹配侧栏规则', [otherTime.textContent, fileTitle.textContent, translateString('13d')], ['13d', '13d', '13d']);
 
+  // 用户消息、回复及错误消息底部的时间使用相同的格式，消息正文和示例中的时间不变。
+  for (const style of [
+    ['text-sm', 'text-muted-foreground', 'select-none', 'px-1', 'whitespace-nowrap'],
+    ['text-xs', 'text-muted-foreground', 'cursor-default', 'px-1', 'whitespace-nowrap'],
+  ]) {
+    const stamp = mockEl('span', [mockText('13d ago')], { 'data-screenshot-volatile': 'true', 'data-tooltip-id': 'stamp' }, style);
+    const plain = mockEl('span', [mockText('13d ago')], {}, style);
+    const footer = mockEl('div', [stamp, plain]);
+    for (const [en, zh] of [['13d ago', '13 天前'], ['just now', '刚刚'], ['1m ago', '1 分钟前'], ['3mo ago', '3 个月前']]) {
+      stamp.firstChild.nodeValue = en;
+      translateNode(footer);
+      check('消息时间动态刷新 ' + en, [stamp.textContent, plain.textContent], [zh, '13d ago']);
+    }
+  }
+  const userTime = mockEl('span', [mockText('2h ago')], { 'data-screenshot-volatile': 'true', 'data-tooltip-id': 'stamp' },
+    ['text-sm', 'text-muted-foreground', 'select-none', 'px-1', 'me-1', 'self-center', 'whitespace-nowrap']);
+  const userText = mockEl('div', [mockText('2h ago')], { 'data-testid': 'user-message-content' });
+  translateNode(mockEl('div', [userText, mockEl('div', [userTime], { 'data-testid': 'user-message-actions' })]));
+  check('只翻译用户消息下方的时间', [userTime.textContent, userText.textContent], ['2 小时前', '2h ago']);
+  const elapsed = mockEl('span', [mockText('Worked for 1m')], {}, ['text-muted-foreground', 'truncate', 'min-w-0']);
+  const summary = mockEl('button', [elapsed], { 'data-testid': 'worked-for-collapsible' });
+  for (const [en, zh] of [['Worked for 1m', '总耗时 1 分钟'], ['Worked for 12s', '总耗时 12 秒'],
+    ['Worked for 2h 5m', '总耗时 2 小时 5 分钟'], ['Worked for 1d 3h 4m', '总耗时 1 天 3 小时 4 分钟'],
+    ['已工作 6m', '总耗时 6 分钟'], ['总耗时 6 分钟', '总耗时 6 分钟']]) {
+    elapsed.firstChild.nodeValue = en;
+    translateNode(summary);
+    check('折叠栏耗时 ' + en, elapsed.textContent, zh);
+  }
+  const snippet = mockEl('pre', [mockText('Worked for 1m\n13d ago')]);
+  translateNode(snippet);
+  check('代码保留时长与相对时间', snippet.textContent, 'Worked for 1m\n13d ago');
+
   // 输入框连接器的名称来自用户配置，下一行仍要显示本地化的工具数量。
   for (const name of ['Settings', 'Run', 'Oriole']) {
     const title = mockEl('div', [mockText(name)], {}, ['truncate', 'text-foreground']);

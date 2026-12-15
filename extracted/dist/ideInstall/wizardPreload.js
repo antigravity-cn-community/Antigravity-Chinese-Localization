@@ -18632,7 +18632,14 @@ electron_1.contextBridge.exposeInMainWorld('wizardAPI', wizardAPI);
     return hasAncestorTestIdWithin(el, t => t === 'mcp-store-row', 5);
   }
 
-  const SIDEBAR_TIME_UNITS = { m: '分钟', h: '小时', d: '天', w: '周', mo: '个月', y: '年' };
+  const RELATIVE_TIME_UNITS = { m: '分钟', h: '小时', d: '天', w: '周', mo: '个月', y: '年' };
+
+  function formatRelativeTime(value, compact) {
+    if (value === (compact ? 'now' : 'just now')) return '刚刚';
+    const pattern = compact ? /^(\d{1,4})(mo|[mhdwy])$/ : /^(\d{1,4})(mo|[mhdwy]) ago$/;
+    const age = pattern.exec(value);
+    return age ? age[1] + ' ' + RELATIVE_TIME_UNITS[age[2]] + '前' : null;
+  }
 
   function isFinalAppButton(el) {
     if (el?.tagName !== 'BUTTON') return false;
@@ -18643,13 +18650,20 @@ electron_1.contextBridge.exposeInMainWorld('wizardAPI', wizardAPI);
   // 仅处理有明确界面标识的短词和名称插值，避免将用户的应用名、工具名等再次查词。
   function translateScopedText(el, value) {
     if (!el) return null;
-    // 相对时间只在对话行右侧的时间标签中处理，避免误改文件名和时长。
-    if (el.tagName === 'SPAN' && el.hasAttribute?.('data-screenshot-volatile') &&
-        el.classList?.contains('tabular-nums') && el.classList.contains('text-right') &&
-        hasAncestorTestIdWithin(el, t => t === 'conversation-row-sidebar', 8)) {
-      if (value === 'now') return '刚刚';
-      const age = /^(\d{1,4})(mo|[mhdwy])$/.exec(value);
-      if (age) return age[1] + ' ' + SIDEBAR_TIME_UNITS[age[2]] + '前';
+    // 侧栏时间省略 ago，消息时间带日期提示。两者均限定到各自的时间标签。
+    if (el.tagName === 'SPAN' && el.hasAttribute?.('data-screenshot-volatile')) {
+      if (el.classList?.contains('tabular-nums') && el.classList.contains('text-right') &&
+          hasAncestorTestIdWithin(el, t => t === 'conversation-row-sidebar', 8)) {
+        return formatRelativeTime(value, true);
+      }
+      if (el.hasAttribute('data-tooltip-id') && el.classList?.contains('text-muted-foreground') &&
+          el.classList.contains('whitespace-nowrap') && el.classList.contains('px-1')) {
+        return formatRelativeTime(value, false);
+      }
+    }
+    if (el.tagName === 'SPAN' && el.parentElement?.getAttribute?.('data-testid') === 'worked-for-collapsible') {
+      const elapsed = /^(?:Worked for|已工作|处理用时) (\d+[dhms](?: \d+[hms]){0,2})$/.exec(value);
+      if (elapsed) return '总耗时 ' + formatDurationCn(elapsed[1]);
     }
     if (value === 'Yes' && (el.getAttribute?.('data-testid') === 'home-migrate-card-yes' ||
         hasAncestorTestIdWithin(el, t => t === 'home-migrate-card-yes', 2))) return '前往导入';
