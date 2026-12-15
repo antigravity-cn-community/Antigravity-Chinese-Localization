@@ -7,6 +7,11 @@ const assert = require('assert');
 const { readAsarPackageVersion } = require('../asar-version');
 const { isLocalizedAsar } = require('../auto-restore');
 const { buildDomTranslatorInjection } = require('../src/build-injection');
+const {
+  TITLE_ENGINE_START_MARKER,
+  TITLE_ENGINE_END_MARKER,
+  buildTitleTranslatorInjection,
+} = require('../src/title-translator');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const readyAsarPath = path.join(ROOT_DIR, 'app.asar.ready');
@@ -132,18 +137,24 @@ function listExtractedDistJsFiles(rootExtractedDir) {
   return out.sort();
 }
 
-function assertSingleInjectionMatchesSource(content, label, expectedPayload) {
+function assertSingleInjectionMatchesSource(
+  content,
+  label,
+  expectedPayload,
+  startMarker = START_MARKER,
+  endMarker = END_MARKER
+) {
   assert.strictEqual(content.includes('\r'), false, `${label} 必须保持纯 LF（不含 CR）`);
-  const firstStart = content.indexOf(START_MARKER);
-  assert.notStrictEqual(firstStart, -1, `${label} 缺少 DOM 汉化引擎起始标记`);
-  const secondStart = content.indexOf(START_MARKER, firstStart + START_MARKER.length);
-  assert.strictEqual(secondStart, -1, `${label} 存在重复的 DOM 汉化引擎起始标记`);
-  const firstEnd = content.indexOf(END_MARKER, firstStart);
-  assert.notStrictEqual(firstEnd, -1, `${label} 缺少 DOM 汉化引擎结束标记`);
-  const secondEnd = content.indexOf(END_MARKER, firstEnd + END_MARKER.length);
-  assert.strictEqual(secondEnd, -1, `${label} 存在重复的 DOM 汉化引擎结束标记`);
-  const embedded = content.slice(firstStart, firstEnd + END_MARKER.length);
-  assert.strictEqual(embedded, expectedPayload, `${label} 内嵌的 DOM 汉化引擎与当前 src/build-injection.js 构建结果不一致，请重打 app.asar.ready`);
+  const firstStart = content.indexOf(startMarker);
+  assert.notStrictEqual(firstStart, -1, `${label} 缺少注入起始标记 (${startMarker})`);
+  const secondStart = content.indexOf(startMarker, firstStart + startMarker.length);
+  assert.strictEqual(secondStart, -1, `${label} 存在重复的注入起始标记`);
+  const firstEnd = content.indexOf(endMarker, firstStart);
+  assert.notStrictEqual(firstEnd, -1, `${label} 缺少注入结束标记 (${endMarker})`);
+  const secondEnd = content.indexOf(endMarker, firstEnd + endMarker.length);
+  assert.strictEqual(secondEnd, -1, `${label} 存在重复的注入结束标记`);
+  const embedded = content.slice(firstStart, firstEnd + endMarker.length);
+  assert.strictEqual(embedded, expectedPayload, `${label} 内嵌引擎与源码构建结果不一致，请重打 app.asar.ready`);
 }
 
 console.log('=== 开始 app.asar.ready 预编译包完整性与规格验收 ===\n');
@@ -164,8 +175,10 @@ console.log(`3. isLocalizedAsar 指纹识别: ${localized}`);
 assert.strictEqual(localized, true, 'isLocalizedAsar(app.asar.ready) 必须返回 true');
 
 const expectedInjection = buildDomTranslatorInjection();
+const expectedTitleInjection = buildTitleTranslatorInjection();
 const preloadStr = extractFileFromAsar(readyAsarPath, 'dist/preload.js');
 const wizardPreloadStr = extractFileFromAsar(readyAsarPath, 'dist/ideInstall/wizardPreload.js');
+const mainStr = extractFileFromAsar(readyAsarPath, 'dist/main.js');
 const menuStr = extractFileFromAsar(readyAsarPath, 'dist/menu.js');
 const ipcStr = extractFileFromAsar(readyAsarPath, 'dist/ipcHandlers.js');
 const trayStr = extractFileFromAsar(readyAsarPath, 'dist/tray.js');
@@ -177,12 +190,19 @@ const windowControlsStr = distJsFilesPreCheck.includes('dist/customWindowControl
 
 assertSingleInjectionMatchesSource(preloadStr, 'app.asar.ready/dist/preload.js', expectedInjection);
 assertSingleInjectionMatchesSource(wizardPreloadStr, 'app.asar.ready/dist/ideInstall/wizardPreload.js', expectedInjection);
+assertSingleInjectionMatchesSource(
+  mainStr,
+  'app.asar.ready/dist/main.js',
+  expectedTitleInjection,
+  TITLE_ENGINE_START_MARKER,
+  TITLE_ENGINE_END_MARKER
+);
 assert.ok(menuStr.includes('const menuTranslationMap = {'), 'dist/menu.js 缺少原生菜单翻译映射');
 assert.ok(ipcStr.includes('const contextMenuTranslationMap = {'), 'dist/ipcHandlers.js 缺少原生右键菜单翻译映射');
 assert.ok(trayStr.includes('退出'), 'dist/tray.js 缺少系统托盘汉化文案');
 assert.ok(updaterStr.includes('检查更新') && updaterStr.includes('重启以应用更新'), 'dist/updater.js 缺少更新菜单状态机汉化映射');
 assert.ok(windowControlsStr.includes('最小化') && windowControlsStr.includes('关闭'), '自定义窗口控制按钮模块 (customWindowControls.js / loadingOverlay.js) 缺少汉化');
-console.log('4. 注入一致性核验: preload.js 与 wizardPreload.js 内嵌引擎与 src/build-injection.js 逐字节一致且纯 LF');
+console.log('4. 注入一致性核验: preload.js、wizardPreload.js 与 main.js 内嵌引擎均与源码构建逐字节一致且纯 LF');
 
 // 5. 全量校验 app.asar.ready 内所有 dist/*.js 语法合法性，以及与 extracted/dist/ 的双向精确一致性
 const distJsFiles = listAsarDistJsFiles(readyAsarPath);

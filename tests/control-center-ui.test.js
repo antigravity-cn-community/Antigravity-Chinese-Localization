@@ -394,6 +394,8 @@ function createHarness({
   addEl(viewTools, 'div', { id: 'custom-path-wrapper' });
   addEl(viewTools, 'input', { id: 'input-custom-path' });
   addEl(viewTools, 'p', { id: 'macos-codesign-tip', hidden: true });
+  const prefsPanel = addEl(viewTools, 'div', { id: 'translation-prefs-panel' });
+  addEl(prefsPanel, 'input', { id: 'chk-auto-translate-title', type: 'checkbox', role: 'switch', checked: true });
   const actionsPanel = addEl(viewTools, 'div', { class: 'actions-panel' });
   addEl(actionsPanel, 'button', { id: 'btn-localize' }, '使用本地脚本汉化');
   addEl(actionsPanel, 'button', { id: 'btn-restore' }, '还原英文原版');
@@ -2237,4 +2239,77 @@ test('更新说明 Markdown 渲染器：支持标题/嵌套列表/任务/引用/
   assert.ok(strongEl && strongEl.querySelector('code'), '粗体内的反引号代码应完整保留');
   assert.equal(strongEl.querySelector('code').textContent, 'a ** b');
   assert.equal(edgeBox.querySelectorAll('hr').length, 0, '混合 - * _ 不应渲染为水平分割线');
+});
+
+test('控制中心「新建会话标题自动翻译」开关：默认勾选、随 /api/status 同步并在切换时持久化到 /api/settings', async () => {
+  let savedEnabled = false;
+  const postedPayloads = [];
+  let failNextPost = false;
+
+  const { ctx, doc } = createHarness({
+    fetchImpl: async (url, init = {}) => {
+      const u = String(url);
+      if (u.includes('/api/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            isInstalled: true,
+            hasBackup: true,
+            isRunning: false,
+            asarPath: 'C:\\Antigravity\\resources\\app.asar',
+            platform: 'win32',
+            defaultUsername: 'demo',
+            currentVersion: '2.41.1',
+            releaseVersion: '2.41.1',
+            installedPackageVersion: '2.41.1',
+            isLocalized: true,
+            isUpdateOverwritten: false,
+            settings: {
+              autoTranslateNewConversationTitles: savedEnabled,
+              titleTranslationProvider: 'google-free',
+            },
+          }),
+        };
+      }
+      if (u.includes('/api/settings') && String(init.method).toUpperCase() === 'POST') {
+        if (failNextPost) {
+          return { ok: false, status: 500, json: async () => ({ success: false, error: '写入失败' }) };
+        }
+        const parsed = JSON.parse(init.body);
+        postedPayloads.push(parsed);
+        savedEnabled = Boolean(parsed.autoTranslateNewConversationTitles);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            settings: {
+              autoTranslateNewConversationTitles: savedEnabled,
+              titleTranslationProvider: 'google-free',
+            },
+            logs: [],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ success: true, files: [], download: { status: 'idle' }, logs: [] }) };
+    },
+  });
+
+  await flushMicrotasks();
+  const chk = doc.getElementById('chk-auto-translate-title');
+  assert.equal(chk.checked, false, '应随 /api/status 返回的 settings 同步为关闭状态');
+  assert.ok(INDEX_HTML.includes('默认：免费谷歌翻译') && INDEX_HTML.includes('默认使用免费谷歌翻译'));
+
+  chk.checked = true;
+  await ctx.toggleAutoTranslateTitle(true);
+  assert.deepEqual(postedPayloads, [{ autoTranslateNewConversationTitles: true }]);
+  assert.equal(chk.checked, true);
+  assert.equal(chk.disabled, false);
+
+  failNextPost = true;
+  chk.checked = false;
+  await ctx.toggleAutoTranslateTitle(false);
+  assert.equal(chk.checked, true, '保存失败时应自动回滚勾选状态');
+  assert.equal(chk.disabled, false);
 });

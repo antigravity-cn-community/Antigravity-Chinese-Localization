@@ -1065,3 +1065,503 @@ electron_1.app.on('activate', () => {
         }
     }
 });
+
+// Antigravity 2.0 Conversation Title Translator Start
+// 默认开启新建会话标题自动翻译；底层默认使用的是免费谷歌翻译公共接口（google-free），可通过控制中心随时开关。
+(function() {
+  if (typeof globalThis !== 'undefined') {
+    if (globalThis.__agyTitleTranslatorInitialized) return;
+    globalThis.__agyTitleTranslatorInitialized = true;
+  }
+
+  const SETTINGS_FILE_NAME = ".antigravity-cn-localizer.json";
+  const DEFAULT_LOCALIZER_SETTINGS = Object.freeze({"autoTranslateNewConversationTitles":true,"titleTranslationProvider":"google-free"});
+  const DEFAULT_GOOGLE_TRANSLATE_ENDPOINTS = Object.freeze(["https://translate.googleapis.com/translate_a/single","https://translate.google.com/translate_a/single"]);
+
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const http = require('node:http');
+  const https = require('node:https');
+
+  function getSettingsFilePath(homeDir = os.homedir()) {
+  const baseDir = typeof homeDir === 'string' && homeDir.trim() ? homeDir : os.homedir();
+  return path.join(baseDir, SETTINGS_FILE_NAME);
+}
+
+  function readLocalizerSettings({ homeDir, fsImpl = fs } = {}) {
+  const defaults = { ...DEFAULT_LOCALIZER_SETTINGS };
+  const filePath = getSettingsFilePath(homeDir);
+  try {
+    const stat = fsImpl.lstatSync(filePath);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      return defaults;
+    }
+    const raw = fsImpl.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return defaults;
+    }
+    return {
+      autoTranslateNewConversationTitles:
+        typeof parsed.autoTranslateNewConversationTitles === 'boolean'
+          ? parsed.autoTranslateNewConversationTitles
+          : defaults.autoTranslateNewConversationTitles,
+      // 当前默认且唯一内置的翻译引擎为免费谷歌翻译（google-free）
+      titleTranslationProvider: 'google-free',
+    };
+  } catch (_) {
+    return defaults;
+  }
+}
+
+  function shouldTranslateConversationTitle(title) {
+  if (typeof title !== 'string') return false;
+  const trimmed = title.trim();
+  if (!trimmed || trimmed.length > 160) return false;
+  if (/[\u4e00-\u9fff]/.test(trimmed)) return false;
+  if (!/[a-zA-Z]/.test(trimmed)) return false;
+  if (/^(?:https?|file|vscode-remote):\/\/\S+$/i.test(trimmed)) return false;
+  if (/^(?:[a-zA-Z]:[\\/]|\\\\|\/[\w.-]+\/)\S*$/.test(trimmed)) return false;
+  return true;
+}
+
+  function parseGoogleTranslateSinglePayload(payload) {
+  if (!Array.isArray(payload) || !Array.isArray(payload[0])) {
+    return '';
+  }
+  let out = '';
+  for (let i = 0; i < payload[0].length; i++) {
+    const seg = payload[0][i];
+    if (Array.isArray(seg) && typeof seg[0] === 'string') {
+      out += seg[0];
+    }
+  }
+  return out.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+  async function translateTextWithGoogleFree(
+  text,
+  {
+    fetchImpl = globalThis.fetch,
+    timeoutMs = 6000,
+    endpoints = DEFAULT_GOOGLE_TRANSLATE_ENDPOINTS,
+  } = {}
+) {
+  if (typeof text !== 'string' || !text.trim()) {
+    return '';
+  }
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('当前运行环境不支持 fetch，无法调用免费谷歌翻译');
+  }
+
+  let lastError = null;
+  for (let i = 0; i < endpoints.length; i++) {
+    const base = endpoints[i];
+    const url = new URL(base);
+    url.searchParams.set('client', 'gtx');
+    url.searchParams.set('sl', 'auto');
+    url.searchParams.set('tl', 'zh-CN');
+    url.searchParams.set('dt', 't');
+    url.searchParams.set('q', text.trim());
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => {
+          try {
+            controller.abort();
+          } catch (_) {}
+        }, timeoutMs)
+      : null;
+    if (timer && typeof timer.unref === 'function') {
+      timer.unref();
+    }
+
+    try {
+      const response = await fetchImpl(url.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (!response || !response.ok) {
+        lastError = new Error(`免费谷歌翻译返回 HTTP ${response ? response.status : 'unknown'}`);
+        continue;
+      }
+      const payload = await response.json();
+      const translated = parseGoogleTranslateSinglePayload(payload);
+      if (translated) {
+        return translated;
+      }
+      lastError = new Error('免费谷歌翻译返回空译文');
+    } catch (err) {
+      lastError = err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  throw lastError || new Error('免费谷歌翻译请求失败');
+}
+
+  function createConversationTitleTranslator({
+  getServerConnection,
+  rpcCall,
+  translateFn,
+  readSettings = () => ({ ...DEFAULT_LOCALIZER_SETTINGS }),
+  now = () => Date.now(),
+  pollIntervalMs = 3500,
+  logger = console,
+} = {}) {
+  const MAX_TRACKED = 2000;
+  const sessionStartMs = typeof now === 'function' ? now() : Date.now();
+  const ignoredIds = new Set();
+  const observedNewIds = new Set();
+  const inFlightIds = new Set();
+  const failureCounts = new Map();
+  let baselineCaptured = false;
+  let running = false;
+  let timer = null;
+  let tickPromise = null;
+
+  function trackSetAdd(set, id) {
+    if (set.has(id)) return;
+    if (set.size >= MAX_TRACKED) {
+      const oldest = set.values().next().value;
+      if (oldest !== undefined) set.delete(oldest);
+    }
+    set.add(id);
+  }
+
+  function trackMapSet(map, key, val) {
+    if (map.has(key)) {
+      map.delete(key);
+    } else if (map.size >= MAX_TRACKED) {
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
+    map.set(key, val);
+  }
+
+  async function processSingleConversation(conv) {
+    const id = conv && typeof conv.id === 'string' ? conv.id : '';
+    if (!id || ignoredIds.has(id) || inFlightIds.has(id)) return;
+
+    if (conv.metadata && conv.metadata.parentConversationId) {
+      trackSetAdd(ignoredIds, id);
+      return;
+    }
+
+    const rawTitle = conv.annotations && typeof conv.annotations.title === 'string' ? conv.annotations.title : '';
+    const title = rawTitle.trim();
+    const createMs = conv.metadata && conv.metadata.createTime ? Date.parse(conv.metadata.createTime) : NaN;
+    const createdAfterStart = Number.isFinite(createMs) && createMs >= sessionStartMs;
+
+    if (!title) {
+      trackSetAdd(observedNewIds, id);
+      return;
+    }
+
+    if (!observedNewIds.has(id) && !createdAfterStart) {
+      trackSetAdd(ignoredIds, id);
+      return;
+    }
+
+    if (!shouldTranslateConversationTitle(title)) {
+      trackSetAdd(ignoredIds, id);
+      return;
+    }
+
+    const attemptKey = `${id}\0${title}`;
+    const prevFailures = failureCounts.get(attemptKey) || 0;
+    if (prevFailures >= 2) {
+      trackSetAdd(ignoredIds, id);
+      return;
+    }
+
+    inFlightIds.add(id);
+    try {
+      const translatedRaw = await translateFn(title);
+      const translated = typeof translatedRaw === 'string' ? translatedRaw.trim() : '';
+      if (!translated || translated === title || !/[\u4e00-\u9fff]/.test(translated)) {
+        const nextFailures = prevFailures + 1;
+        trackMapSet(failureCounts, attemptKey, nextFailures);
+        if (nextFailures >= 2) {
+          trackSetAdd(ignoredIds, id);
+        }
+        return;
+      }
+
+      const latestSettings = readSettings();
+      if (!latestSettings || latestSettings.autoTranslateNewConversationTitles === false) {
+        return;
+      }
+
+      const latestResp = await rpcCall('GetConversation', { conversationId: id });
+      const latestConv = (latestResp && latestResp.conversation) || latestResp;
+      const latestTitle =
+        latestConv && latestConv.annotations && typeof latestConv.annotations.title === 'string'
+          ? latestConv.annotations.title.trim()
+          : '';
+      if (latestTitle !== title) {
+        trackSetAdd(ignoredIds, id);
+        return;
+      }
+
+      await rpcCall('UpdateConversation', {
+        conversationId: id,
+        annotations: { title: translated },
+      });
+      failureCounts.delete(attemptKey);
+      trackSetAdd(ignoredIds, id);
+    } catch (err) {
+      const nextFailures = (failureCounts.get(attemptKey) || 0) + 1;
+      trackMapSet(failureCounts, attemptKey, nextFailures);
+      if (nextFailures >= 2) {
+        trackSetAdd(ignoredIds, id);
+      }
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn(`[TitleTranslator] 翻译新会话标题失败: ${err && err.message ? err.message : String(err)}`);
+      }
+    } finally {
+      inFlightIds.delete(id);
+    }
+  }
+
+  async function runTick() {
+    const settings = readSettings();
+    if (!settings || settings.autoTranslateNewConversationTitles === false) {
+      return;
+    }
+    const conn = typeof getServerConnection === 'function' ? getServerConnection() : null;
+    if (!conn || !conn.baseUrl || !conn.csrfToken) {
+      return;
+    }
+
+    let listResp;
+    try {
+      listResp = await rpcCall('ListConversations', {
+        pageSize: 20,
+        includeArchived: false,
+      });
+    } catch (_) {
+      return;
+    }
+
+    const conversations = listResp && Array.isArray(listResp.conversations) ? listResp.conversations : null;
+    if (!conversations) return;
+
+    if (!baselineCaptured) {
+      baselineCaptured = true;
+      for (let i = 0; i < conversations.length; i++) {
+        const conv = conversations[i];
+        const id = conv && typeof conv.id === 'string' ? conv.id : '';
+        if (!id) continue;
+        if (conv.metadata && conv.metadata.parentConversationId) {
+          trackSetAdd(ignoredIds, id);
+          continue;
+        }
+        const title = conv.annotations && typeof conv.annotations.title === 'string' ? conv.annotations.title.trim() : '';
+        const createMs = conv.metadata && conv.metadata.createTime ? Date.parse(conv.metadata.createTime) : NaN;
+        const createdAfterStart = Number.isFinite(createMs) && createMs >= sessionStartMs;
+        if (!title || createdAfterStart) {
+          trackSetAdd(observedNewIds, id);
+        } else {
+          trackSetAdd(ignoredIds, id);
+        }
+      }
+    }
+
+    for (let i = 0; i < conversations.length; i++) {
+      await processSingleConversation(conversations[i]);
+    }
+  }
+
+  function tick() {
+    if (tickPromise) return tickPromise;
+    tickPromise = runTick().finally(() => {
+      tickPromise = null;
+    });
+    return tickPromise;
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    void tick();
+    timer = setInterval(() => {
+      if (running) {
+        void tick();
+      }
+    }, pollIntervalMs);
+    if (timer && typeof timer.unref === 'function') {
+      timer.unref();
+    }
+  }
+
+  function stop() {
+    running = false;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  return {
+    start,
+    stop,
+    tick,
+    isRunning: () => running,
+    getSnapshotState: () => ({
+      baselineCaptured,
+      ignoredCount: ignoredIds.size,
+      observedNewCount: observedNewIds.size,
+    }),
+  };
+}
+
+  function isLoopbackHost(hostname) {
+    const h = String(hostname || '').toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+  }
+
+  function resolveAuthBootstrap() {
+    try {
+      return require('./authBootstrap');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getServerConnection() {
+    const auth = resolveAuthBootstrap();
+    if (!auth) return null;
+    const baseUrl = typeof auth.getActiveLsBaseUrl === 'function'
+      ? auth.getActiveLsBaseUrl()
+      : (typeof auth.getActiveLsPort === 'function' && auth.getActiveLsPort() > 0 ? 'http://127.0.0.1:' + auth.getActiveLsPort() : '');
+    const csrfToken = typeof auth.getActiveLsCsrfToken === 'function' ? auth.getActiveLsCsrfToken() : '';
+    if (!baseUrl || !csrfToken) return null;
+    return { baseUrl, csrfToken };
+  }
+
+  function callLsConversationRpc(method, bodyObj) {
+    const conn = getServerConnection();
+    if (!conn) return Promise.reject(new Error("Language server 未就绪"));
+    let rpcUrl;
+    try {
+      rpcUrl = new URL('/product.v1.ConversationService/' + method, conn.baseUrl);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    if ((rpcUrl.protocol !== 'http:' && rpcUrl.protocol !== 'https:') || !isLoopbackHost(rpcUrl.hostname)) {
+      return Promise.reject(new Error("拒绝非本机回环 RPC 地址"));
+    }
+    const payloadStr = JSON.stringify(bodyObj || {});
+    const isHttps = rpcUrl.protocol === "https:";
+    const requestFn = isHttps ? https.request : http.request;
+    const MAX_RPC_BYTES = 1024 * 1024;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let req;
+      const finish = (err, data) => {
+        if (settled) return;
+        settled = true;
+        if (req) req.setTimeout(0);
+        if (err) reject(err);
+        else resolve(data);
+      };
+      try {
+        req = requestFn(
+          rpcUrl,
+          {
+            method: 'POST',
+            agent: false,
+            ...(isHttps ? { rejectUnauthorized: false } : {}),
+            headers: {
+              'Content-Type': 'application/json',
+              'Connect-Protocol-Version': '1',
+              'Content-Length': Buffer.byteLength(payloadStr),
+              'x-codeium-csrf-token': conn.csrfToken,
+              'x-antigravity-csrf-token': conn.csrfToken,
+            },
+          },
+          (res) => {
+            let totalBytes = 0;
+            const chunks = [];
+            res.on("data", (chunk) => {
+              if (settled) return;
+              const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              totalBytes += buf.length;
+              if (totalBytes > MAX_RPC_BYTES) {
+                finish(new Error("RPC 响应超过长度限制"));
+                try { req.destroy(); } catch (_) {}
+                return;
+              }
+              chunks.push(buf);
+            });
+            res.on("end", () => {
+              if (settled) return;
+              const raw = Buffer.concat(chunks, totalBytes).toString("utf8");
+              if ((res.statusCode || 0) !== 200) {
+                finish(new Error("RPC HTTP " + (res.statusCode || 0)));
+                return;
+              }
+              try {
+                finish(null, raw ? JSON.parse(raw) : {});
+              } catch (parseErr) {
+                finish(parseErr);
+              }
+            });
+            res.on("error", (err) => finish(err));
+          }
+        );
+        req.on("error", (err) => finish(err));
+        req.setTimeout(5000, () => {
+          finish(new Error("RPC 请求超时"));
+          try { req.destroy(); } catch (_) {}
+        });
+        req.end(payloadStr);
+      } catch (err) {
+        finish(err);
+      }
+    });
+  }
+
+  function installMainTitleTranslator() {
+    let electronMod = null;
+    try {
+      electronMod = require('electron');
+    } catch (_) {
+      return;
+    }
+    const app = electronMod && electronMod.app;
+    if (!app) return;
+    const fetchImpl = electronMod.net && typeof electronMod.net.fetch === "function"
+      ? electronMod.net.fetch.bind(electronMod.net)
+      : globalThis.fetch;
+    const translator = createConversationTitleTranslator({
+      getServerConnection,
+      rpcCall: callLsConversationRpc,
+      translateFn: (text) => translateTextWithGoogleFree(text, { fetchImpl }),
+      readSettings: () => readLocalizerSettings({ fsImpl: fs }),
+      pollIntervalMs: 3500,
+    });
+    const startTranslator = () => {
+      try {
+        translator.start();
+      } catch (_) {}
+    };
+    if (typeof app.whenReady === 'function') {
+      void app.whenReady().then(startTranslator).catch(() => {});
+    } else {
+      startTranslator();
+    }
+    if (typeof app.on === 'function') {
+      app.on('before-quit', () => {
+        translator.stop();
+      });
+    }
+  }
+
+  installMainTitleTranslator();
+})();
+// Antigravity 2.0 Conversation Title Translator End

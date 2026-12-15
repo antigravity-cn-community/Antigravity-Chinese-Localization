@@ -7,6 +7,13 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const { DOM_TRANSLATOR_INJECTION } = require('./src/build-injection');
+const {
+  TITLE_ENGINE_START_MARKER,
+  TITLE_ENGINE_END_MARKER,
+  buildTitleTranslatorInjection,
+  readLocalizerSettings,
+  writeLocalizerSettings,
+} = require('./src/title-translator');
 const { createReleaseManager } = require('./release-manager');
 const { createPackageInstaller } = require('./package-installer');
 const { isAppRunningStrict, stopAntigravityProcesses } = require('./process-check');
@@ -1419,6 +1426,14 @@ function translateContextLabel(lbl) {
     replaceInFile(mainPath, "label: 'No agents running',", "label: '没有智能体在运行',");
     replaceInFile(mainPath, "label: `Open ${electron_1.app.getName()}`,", "label: `打开 ${electron_1.app.getName()}`,");
     replaceInFile(mainPath, "label: 'Quit',", "label: '退出',");
+    // 注入新建会话标题自动翻译引擎（默认开启，底层默认使用免费谷歌翻译）
+    injectOrUpdate(
+      mainPath,
+      buildTitleTranslatorInjection(),
+      TITLE_ENGINE_START_MARKER,
+      '新建会话标题自动翻译引擎（默认使用免费谷歌翻译）',
+      TITLE_ENGINE_END_MARKER
+    );
   }
 
   // 9.1. Localize dist/webauthn.js (Passkey 账户选择对话框)
@@ -2879,6 +2894,7 @@ const server = http.createServer(async (req, res) => {
         } catch (_) {}
       }
 
+      const localizerSettings = readLocalizerSettings();
       try {
         const patch = await findAvailablePatch({
           workspaceDir: WORKSPACE_DIR,
@@ -2904,6 +2920,7 @@ const server = http.createServer(async (req, res) => {
           patchAvailable: Boolean(patch),
           patchVersion: patch ? patch.version : null,
           patchIsMatch: patch ? patch.isMatch : false,
+          settings: localizerSettings,
         });
       } catch (_) {
         sendJson(res, 200, {
@@ -2925,6 +2942,7 @@ const server = http.createServer(async (req, res) => {
           patchAvailable: false,
           patchVersion: null,
           patchIsMatch: false,
+          settings: localizerSettings,
         });
       }
       return;
@@ -3178,6 +3196,29 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/settings' && req.method === 'GET') {
+      sendJson(res, 200, { success: true, settings: readLocalizerSettings() });
+      return;
+    }
+
+    if (pathname === '/api/settings' && req.method === 'POST') {
+      const params = await readJsonBody(req, { allowEmpty: false });
+      if (typeof params.autoTranslateNewConversationTitles !== 'boolean') {
+        throw httpError('参数 autoTranslateNewConversationTitles 必须是布尔值', 400);
+      }
+      const settings = await writeLock.tryRun(
+        () => writeLocalizerSettings({
+          autoTranslateNewConversationTitles: params.autoTranslateNewConversationTitles,
+        }),
+        { owner: 'settings', conflictMessage: '当前已有任务正在进行，请稍候重试' }
+      );
+      log(
+        `[会话标题翻译] 已${settings.autoTranslateNewConversationTitles ? '开启' : '关闭'}新建会话标题自动翻译（默认引擎：免费谷歌翻译）。`
+      );
+      sendJson(res, 200, { success: true, settings, logs });
+      return;
+    }
+
     sendJson(res, 404, { success: false, error: 'Not Found' });
   } catch (err) {
     const status = err && Number.isInteger(err.statusCode) ? err.statusCode : 500;
@@ -3388,6 +3429,8 @@ module.exports = {
   packAsar,
   runLocalizationWorkflow,
   runRestoreWorkflow,
+  readLocalizerSettings,
+  writeLocalizerSettings,
   releaseManager,
   server,
 };

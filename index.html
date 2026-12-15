@@ -583,6 +583,27 @@ body.anim-ready .view.active .stagger:nth-child(3) { animation-delay: 80ms; }
 .custom-wrap.visible { grid-template-rows: 1fr; }
 .custom-wrap > div { overflow: hidden; }
 .tip-text { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
+.pref-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pref-meta { flex: 1; min-width: 0; }
+.pref-title { display: block; font-size: 14px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.pref-desc { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+.m3-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; cursor: pointer; }
+.m3-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.m3-track {
+  width: 52px; height: 32px; border-radius: 999px; background: var(--tonal);
+  border: 2px solid var(--line-2); display: inline-flex; align-items: center; padding: 2px;
+  transition: background-color .2s var(--ease), border-color .2s var(--ease);
+}
+.m3-thumb {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--ink-3);
+  transform: translateX(4px); transition: transform .2s var(--spring), width .2s var(--ease), height .2s var(--ease), background-color .2s var(--ease);
+}
+.m3-switch input:checked + .m3-track { background: var(--blue); border-color: var(--blue); }
+.m3-switch input:checked + .m3-track .m3-thumb {
+  width: 24px; height: 24px; background: var(--on-blue); transform: translateX(20px);
+}
+.m3-switch input:focus-visible + .m3-track { outline: 2px solid var(--blue); outline-offset: 2px; }
+.m3-switch input:disabled + .m3-track { opacity: .55; cursor: not-allowed; }
 
 .tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tool-card {
@@ -992,6 +1013,24 @@ body.anim-ready .view.active .stagger:nth-child(3) { animation-delay: 80ms; }
           </div>
         </div>
         <p class="tip-text" id="macos-codesign-tip" hidden>macOS Apple Silicon 提示：替换内部归档后若系统提示“已损坏”，请在终端执行 <code class="mono">xattr -cr "/Applications/Antigravity.app" &amp;&amp; codesign --force --deep --sign - "/Applications/Antigravity.app"</code> 重签。</p>
+      </div>
+
+      <!-- 默认开启新建会话标题自动翻译，底层默认使用的是免费谷歌翻译（google-free） -->
+      <div class="sec-box stagger" id="translation-prefs-panel">
+        <div class="sec-h">
+          <h3><svg class="ic"><use href="#i-translate"/></svg>翻译与会话偏好</h3>
+          <span class="pill blue">默认：免费谷歌翻译</span>
+        </div>
+        <div class="pref-row">
+          <div class="pref-meta">
+            <label class="pref-title" for="chk-auto-translate-title">新建会话标题自动翻译</label>
+            <p class="pref-desc">默认开启，底层默认使用免费谷歌翻译（Google Translate）公共接口并自动复用客户端系统代理；仅翻译客户端启动后新建会话首次生成的英文标题，不改动历史会话与手动重命名的标题，切换后实时生效。</p>
+          </div>
+          <label class="m3-switch" aria-label="新建会话标题自动翻译">
+            <input type="checkbox" id="chk-auto-translate-title" role="switch" checked onchange="toggleAutoTranslateTitle(this.checked)">
+            <span class="m3-track" aria-hidden="true"><span class="m3-thumb"></span></span>
+          </label>
+        </div>
       </div>
 
       <div class="sec-box stagger actions-panel">
@@ -2612,6 +2651,11 @@ async function updateStatus() {
     setHealthChip('status-backup', data.hasBackup ? 'green' : 'amber', data.hasBackup ? '已备份' : '无备份');
     setHealthChip('status-running', data.isRunning ? 'amber' : 'green', data.isRunning ? '运行中 (占锁)' : '已关闭 (就绪)');
 
+    const chkAutoTitle = $('#chk-auto-translate-title');
+    if (chkAutoTitle && data.settings && typeof data.settings.autoTranslateNewConversationTitles === 'boolean') {
+      chkAutoTitle.checked = data.settings.autoTranslateNewConversationTitles;
+    }
+
     reconcilePassiveInstallFlow();
     updateSummaryCard();
     renderHeroAndStatus();
@@ -2652,6 +2696,42 @@ function setButtonLoading(btnId, isLoading, loadingText = '') {
 }
 
 /* Business Actions */
+// 默认开启，底层默认使用的是免费谷歌翻译（google-free）；切换开关实时持久化到 ~/.antigravity-cn-localizer.json
+async function toggleAutoTranslateTitle(enabled) {
+  const chk = $('#chk-auto-translate-title');
+  const nextVal = Boolean(enabled);
+  if (chk) chk.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/settings`, {
+      method: 'POST',
+      headers: buildApiHeaders({}, 'POST'),
+      body: JSON.stringify({ autoTranslateNewConversationTitles: nextVal }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error((data && data.error) || `HTTP ${res.status}`);
+    }
+    if (chk && data.settings && typeof data.settings.autoTranslateNewConversationTitles === 'boolean') {
+      chk.checked = data.settings.autoTranslateNewConversationTitles;
+    }
+    if (lastStatusData) {
+      lastStatusData.settings = data.settings;
+    }
+    await fetchLogs();
+    showToast(
+      nextVal
+        ? '已开启新建会话标题自动翻译（默认使用免费谷歌翻译）'
+        : '已关闭新建会话标题自动翻译',
+      'success'
+    );
+  } catch (err) {
+    if (chk) chk.checked = !nextVal;
+    showToast('保存会话标题翻译设置失败: ' + (err && err.message ? err.message : '服务无响应'), 'error');
+  } finally {
+    if (chk) chk.disabled = false;
+  }
+}
+
 async function localize() {
   const confirmed = await showConfirm('一键汉化部署确认', '汉化流程将临时关闭正在运行的 Antigravity 2.0 及后台语言服务，解包并注入全功能深度汉化模块。是否立即开始？');
   if (!confirmed) return;
