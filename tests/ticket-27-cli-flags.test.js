@@ -152,10 +152,11 @@ for (const mixedUnc of ['\\/127.0.0.1/c$', '/\\127.0.0.1/c$']) {
 
 // /api/launch 遇到目录或无效可执行文件返回 404 且不崩溃主进程
 {
-  const tmpLaunch = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-t27-launch-'));
+  const tmpLaunch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-t27-launch-')));
   try {
+    const isMac = process.platform === 'darwin';
     let customLaunchPath = tmpLaunch;
-    if (process.platform === 'darwin') {
+    if (isMac) {
       customLaunchPath = path.join(tmpLaunch, 'Fake.app');
       fs.mkdirSync(customLaunchPath);
     } else {
@@ -164,35 +165,50 @@ for (const mixedUnc of ['\\/127.0.0.1/c$', '/\\127.0.0.1/c$']) {
       fs.mkdirSync(path.join(tmpLaunch, 'resources'));
       fs.writeFileSync(path.join(tmpLaunch, 'resources', 'app.asar'), 'stub');
     }
-    const launchHelper = `
-      const http = require('http');
-      const loc = require('./localize');
-      loc.server.listen(0, '127.0.0.1', () => {
-        const port = loc.server.address().port;
-        const body = JSON.stringify({ useDefault: false, customPath: ${JSON.stringify(customLaunchPath)} });
-        const req = http.request({
-          hostname: '127.0.0.1', port, path: '/api/launch', method: 'POST',
-          headers: {
-            Host: '127.0.0.1:' + port,
-            Origin: 'http://127.0.0.1:' + port,
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(body),
-            'x-localizer-token': loc.CSRF_TOKEN,
-          }
-        }, (res) => {
-          let out = '';
-          res.on('data', c => out += c);
-          res.on('end', () => {
-            console.log(JSON.stringify({ status: res.statusCode, ok: JSON.parse(out).success }));
-            loc.server.close(() => process.exit(0));
+    const requestLaunch = (customPath) => {
+      const launchHelper = `
+        const http = require('http');
+        const loc = require('./localize');
+        loc.server.listen(0, '127.0.0.1', () => {
+          const port = loc.server.address().port;
+          const body = JSON.stringify({ useDefault: false, customPath: ${JSON.stringify(customPath)} });
+          const req = http.request({
+            hostname: '127.0.0.1', port, path: '/api/launch', method: 'POST',
+            headers: {
+              Host: '127.0.0.1:' + port,
+              Origin: 'http://127.0.0.1:' + port,
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(body),
+              'x-localizer-token': loc.CSRF_TOKEN,
+            }
+          }, (res) => {
+            let out = '';
+            res.on('data', c => out += c);
+            res.on('end', () => {
+              console.log(JSON.stringify({ status: res.statusCode, ok: JSON.parse(out).success }));
+              loc.server.close(() => process.exit(0));
+            });
           });
+          req.end(body);
         });
-        req.end(body);
-      });
-    `;
-    const rLaunch = spawnSync(process.execPath, ['-e', launchHelper], { cwd: root, encoding: 'utf-8', timeout: 10000 });
-    const parsedLaunch = rLaunch.status === 0 ? JSON.parse(rLaunch.stdout.trim().split(/\r?\n/).pop()) : null;
-    check('/api/launch 拒绝非普通文件可执行路径返回 404 且服务不崩溃', Boolean(parsedLaunch && parsedLaunch.status === 404 && parsedLaunch.ok === false), true);
+      `;
+      const result = spawnSync(process.execPath, ['-e', launchHelper], { cwd: root, encoding: 'utf-8', timeout: 10000 });
+      return result.status === 0 ? JSON.parse(result.stdout.trim().split(/\r?\n/).pop()) : null;
+    };
+    if (isMac) {
+      const nonApp = requestLaunch(tmpLaunch);
+      check('macOS /api/launch 拒绝非 .app 路径返回 400 且服务不崩溃', Boolean(nonApp && nonApp.status === 400 && nonApp.ok === false), true);
+      const missingAsar = requestLaunch(customLaunchPath);
+      check('/api/launch 拒绝缺少 app.asar 的 .app 返回 404 且服务不崩溃', Boolean(missingAsar && missingAsar.status === 404 && missingAsar.ok === false), true);
+      // 上游 #173：.app 是普通文件（非目录）时应返回 404 而不是因 ENOTDIR 变成 500
+      const nonBundle = path.join(tmpLaunch, 'Antigravity.app');
+      fs.writeFileSync(nonBundle, 'not-a-bundle-dir');
+      const invalidBundle = requestLaunch(nonBundle);
+      check('macOS /api/launch 拒绝非目录的 .app 普通文件返回 404 且服务不崩溃', Boolean(invalidBundle && invalidBundle.status === 404 && invalidBundle.ok === false), true);
+    } else {
+      const parsedLaunch = requestLaunch(customLaunchPath);
+      check('/api/launch 拒绝非普通文件可执行路径返回 404 且服务不崩溃', Boolean(parsedLaunch && parsedLaunch.status === 404 && parsedLaunch.ok === false), true);
+    }
   } finally {
     fs.rmSync(tmpLaunch, { recursive: true, force: true });
   }
