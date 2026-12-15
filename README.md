@@ -13,11 +13,11 @@ Antigravity 深度汉化与高性能本地化补丁程序
 [![Node Runtime](https://img.shields.io/badge/Node.js-%3E%3D%2018.18.0-informational)](https://nodejs.org/)
 [![license](https://img.shields.io/github/license/antigravity-cn-community/Antigravity-Chinese-Localization)](LICENSE)
 
-专为 **Google Antigravity v2.40.0+** 打造的高性能、非破坏性深度中文汉化补丁，由 **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)** 社区联合维护：
+专为 **Google Antigravity v2.40.1+** 打造的高性能、非破坏性深度中文汉化补丁，由 **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)** 社区联合维护：
 
-- **全链路深度覆盖**：`6,403` 条零重复词典 + `763` 组首词分桶动态规则 + 原生主进程补丁，完整适配新版模式化模型选择器、工作区/本地 Chrome 实时浏览器与桌面子智能体实时观看、项目邀请弹窗、组织策略与插件跨端同步、排队消息拖拽与回退步骤、24 小时制自动化日程、ABFS 工作区、会话派生（Fork）、Settings Search 中文联想及 PixelBots。
+- **全链路深度覆盖**：`6,405` 条零重复词典 + `777` 组首词分桶动态规则 + 原生主进程补丁，完整适配新版模式化模型选择器、工作区/本地 Chrome 实时浏览器与桌面子智能体实时观看、项目邀请弹窗、组织策略与插件跨端同步、排队消息拖拽与回退步骤、24 小时制自动化日程、ABFS 工作区、会话派生（Fork）、Settings Search 中文联想及 PixelBots。
 - **绝对物理免疫**：仅改写叶子 `TextNode`（`168 万次/秒` 基准吞吐、未命中长文 `4.24x` 加速），对代码编辑器、10 类文件/目录选择器、用户输入、AI 回复 Markdown 正文、HTML 产物评论、项目邀请名/智能体名/回退摘要/活跃对话列表、模型原名与思考链零侵入。
-- **官方瘦身与强校验**：严格对齐官方瘦身打包规格（`v2.40.0` 正式包 `9.28 MiB` / 当前 `master` `9.30 MiB`，自动 `--unpack icon.ico`），内置环境变量与 Windows/macOS 系统代理 HTTP `CONNECT` 隧道、流式局部 ASAR 检测、补丁与脚本更新解耦、版本匹配防白屏门禁、双轨备份还原与 `89/89` 组三端 CI 回归守护。
+- **官方瘦身与强校验**：严格对齐官方瘦身打包规格（`v2.40.0` 正式包 `9.28 MiB` / 当前 `master` `9.30 MiB`，自动 `--unpack icon.ico`），内置环境变量与 Windows/macOS 系统代理 HTTP `CONNECT` 隧道、流式局部 ASAR 检测、补丁与脚本更新解耦、版本匹配防白屏门禁、双轨备份还原与 `90/90` 组三端 CI 回归守护。
 
 > [下载最新 Release](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/releases/latest) · [快速安装](#快速安装指南) · [核心特性](#核心特性一览) · [社区讨论 (Discussions)](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/discussions) · [问题反馈 (Issues)](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues)
 

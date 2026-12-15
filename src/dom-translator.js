@@ -3183,6 +3183,11 @@
     }],
     [["no"], (trimmed, text) => {
       let _rx;
+      if ((_rx = /^No messages in last (\d+) steps, load older, showing (\d+) of (\d+)$/i.exec(trimmed))) {
+            const fixed = '最近 ' + _rx[1] + ' 步中没有消息，可加载更早消息（当前显示 ' + _rx[2] + ' / ' + _rx[3] + ' 条）';
+            cacheSet(trimmed, fixed);
+            return replaceTrimmed(text, trimmed, fixed);
+          }
       if ((_rx = /^No visible messages in last (\d+) steps\. Activate Load older messages to continue\.$/i.exec(trimmed))) {
             const fixed = applyAnchoredMatch(_rx, '最近 $1 步中没有可见消息，激活“加载更早的消息”以继续。');
             cacheSet(trimmed, fixed);
@@ -7564,6 +7569,145 @@
       let _rx;
       if ((_rx = /^Deleted (\d+) recordings? \(([\d.]+ MB)\)$/.exec(trimmed))) {
         const fixed = '已删除 ' + _rx[1] + ' 条录音（' + _rx[2] + '）';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    // ===== v2.40.1 审查补齐动态规则：媒体、登录、工作区、Cookie、录音与任务提示 =====
+    [["enlarged"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Enlarged media:\s*([^\r\n]{1,160})$/.exec(trimmed))) {
+        const fixed = '放大查看的媒体：' + _rx[1];
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["finish"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Finish signing in to ([^\r\n]{1,120}) in your browser\.$/.exec(trimmed))) {
+        const fixed = '请在浏览器中完成 ' + _rx[1] + ' 的登录。';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["sign"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Sign in to ([^\r\n.!?]{1,100})$/.exec(trimmed))) {
+        const fixed = '登录 ' + _rx[1];
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["compare"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Compare responses from (\d+) models side-by-side to find the best result\.$/.exec(trimmed))) {
+        const fixed = '并排对比 ' + _rx[1] + ' 个模型的回复以找出最佳结果。';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["failed"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Failed to enable plugin ([^\r\n]{1,120})$/.exec(trimmed))) {
+        const fixed = '启用插件 ' + _rx[1] + ' 失败';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+      if ((_rx = /^Failed to open workspace:\s*([^\r\n]{1,200})$/.exec(trimmed))) {
+        const fixed = '打开工作区失败：' + _rx[1];
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["see"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^See (\d+) more ([a-z]+)$/.exec(trimmed))) {
+        const kindMap = {
+          item: '项', items: '项', file: '个文件', files: '个文件',
+          result: '条结果', results: '条结果', conversation: '个对话', conversations: '个对话',
+          message: '条消息', messages: '条消息', plugin: '个插件', plugins: '个插件',
+          skill: '项技能', skills: '项技能', rule: '条规则', rules: '条规则',
+          agent: '个智能体', agents: '个智能体', step: '个步骤', steps: '个步骤',
+          comment: '条评论', comments: '条评论', match: '条匹配', matches: '条匹配',
+          change: '处更改', changes: '处更改', task: '个任务', tasks: '个任务',
+          line: '行', lines: '行', entry: '条记录', entries: '条记录'
+        };
+        const unit = kindMap[_rx[2]];
+        const fixed = unit ? ('查看其余 ' + _rx[1] + ' ' + unit) : ('查看其余 ' + _rx[1] + ' 项 ' + _rx[2]);
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["showing"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Showing first (\d+) references$/.exec(trimmed))) {
+        const fixed = '仅显示前 ' + _rx[1] + ' 个引用';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["stop"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Stop (\d+) selected$/.exec(trimmed))) {
+        const fixed = '停止所选的 ' + _rx[1] + ' 项';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["stopping"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Stopping (\d+) tasks?$/.exec(trimmed))) {
+        const fixed = '正在停止 ' + _rx[1] + ' 个任务';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["the"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^The browser blocked the download of ([^\r\n]{1,200})$/.exec(trimmed))) {
+        const fixed = '浏览器阻止了 ' + _rx[1] + ' 的下载';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["this"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^This deletes (\d+) call recordings? \(([^)\r\n]{1,30})\)$/.exec(trimmed))) {
+        const fixed = '此操作将删除 ' + _rx[1] + ' 条通话录音（' + _rx[2] + '）';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["unnamed"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Unnamed Agent (\d+)$/.exec(trimmed))) {
+        const fixed = '未命名智能体 ' + _rx[1];
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+      if ((_rx = /^Unnamed skill (\d+)$/.exec(trimmed))) {
+        const fixed = '未命名技能 ' + _rx[1];
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["waiting"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Waiting for (\d+) timers?$/.exec(trimmed))) {
+        const fixed = '正在等待 ' + _rx[1] + ' 个计时器';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+    }],
+    [["couldn"], (trimmed, text) => {
+      let _rx;
+      if ((_rx = /^Couldn['’]t import cookies for (\d+) sites$/.exec(trimmed))) {
+        const fixed = '无法为 ' + _rx[1] + ' 个站点导入 Cookie';
+        cacheSet(trimmed, fixed);
+        return replaceTrimmed(text, trimmed, fixed);
+      }
+      if ((_rx = /^Couldn['’]t import cookies for ([^\r\n]{1,120})$/.exec(trimmed))) {
+        const fixed = '无法为 ' + _rx[1] + ' 导入 Cookie';
         cacheSet(trimmed, fixed);
         return replaceTrimmed(text, trimmed, fixed);
       }

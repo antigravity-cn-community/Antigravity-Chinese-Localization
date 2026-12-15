@@ -6518,7 +6518,9 @@ const dictionary = {
     "An embedded page on this page says": "此网页中的嵌入页面提示",
     "Document created and ready to review.": "文档已创建，请您审阅。",
     "Published site ready to view.": "网站已发布，可以查看了。",
-    "Deliverable ready to review.": "交付物已准备好，请您审阅。"
+    "Deliverable ready to review.": "交付物已准备好，请您审阅。",
+    "Enlarged media": "放大查看的媒体",
+    "Secondary action": "次要操作"
 };
 
 const coreWords = {

@@ -4,6 +4,19 @@
 
 ---
 
+<a id="v2401-2026-12-15"></a>
+## v2.40.1 (2026-12-15) — 官方 Antigravity v2.40.1 适配与 Web UI 漏译/半译全量审计补齐
+
+### 1. 官方 v2.40.1 资源差异审计与版本同步
+- **逐文件对比官方 `v2.40.1` `app.asar`**：完成官方 `v2.40.1` 与 `v2.40.0` 全量文件对比，确认 Electron 主进程源码与 `node_modules/` 零业务变更（仅 `package.json` 版本号由 `2.40.0` 更新为 `2.40.1`），全部主进程补丁与代码注入 **0 跳过**；同步更新 `package.json`、`localize.js`（`CURRENT_VERSION` / `RELEASE_VERSION`）、`index.html` 控制中心版本号及 `extracted/package.json` 至 `2.40.1`。
+
+### 2. v2.40.1 前端 Web UI 全量覆盖率审计与补译
+- **修复半译提示**：在 `src/dom-translator.js` 的 `showing X of Y` 通配规则之前新增 `No messages in last N steps, load older, showing M of K` 完整匹配规则，彻底消除英文前半句与中文后半句混排的半译现象。
+- **补齐 2 条净新增静态词条与 16 条高价值动态规则**：基于 `v2.40.1` 官方内嵌 Web UI `main.js` 扫描结果，新增 `Enlarged media` / `Secondary action` 静态译文（零重复词典达 **`6,405` 键**），并新增放大媒体描述、浏览器登录提示、多模型并排对比、插件启用/工作区打开失败、查看更多项、引用数、停止所选/正在停止任务、阻止下载、删除通话录音、未命名智能体/技能、等待计时器及 Cookie 导入失败（兼容直/弯撇号与单/多站点）等动态规则（`DYNAMIC_RULES` 增至 **`777` 组**，全部遵循 `$` 安全与幂等校验，且不与 `aria-label` 专属规则冲突）。
+- **新增专项回归测试**：新增 `tests/ticket-75-v2401-features.test.js` 并注册至 `tests/run-all-tests.js`（共 `90` 组测试套件）。
+
+---
+
 <a id="unreleased-master"></a>
 ## Unreleased (master) — 控制中心系统代理/环境变量隧道、macOS v2.40.0 免改包适配与设置改搜/自动化日程精修（修复 #160，整合 PR #159 `@Muzhen2000`、PR #158 `@renayorha`）
 

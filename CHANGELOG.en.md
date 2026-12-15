@@ -4,6 +4,19 @@ This document tracks all version releases, core architecture adaptations, and fe
 
 ---
 
+<a id="v2401-2026-12-15"></a>
+## v2.40.1 (2026-12-15) — Official Antigravity v2.40.1 Adaptation & Web UI Coverage Audit Fixes
+
+### 1. Official v2.40.1 Asset Diff Audit & Version Sync
+- **File-by-File Official `v2.40.1` `app.asar` Verification**: Diffed official `v2.40.1` against `v2.40.0` and confirmed zero functional changes across Electron main-process scripts and `node_modules/` (only `package.json` version bumped from `2.40.0` to `2.40.1`), with **0 skipped** main-process patches; synchronized `package.json`, `localize.js` (`CURRENT_VERSION` / `RELEASE_VERSION`), `index.html` Control Center version label, and `extracted/package.json` to `2.40.1`.
+
+### 2. v2.40.1 Web UI Bundle Audit & Gap Fixes
+- **Fixed Half-Translated Message**: Added a dedicated rule for `No messages in last N steps, load older, showing M of K` ahead of the generic `showing M of K` rule in `src/dom-translator.js`, eliminating mixed English/Chinese output.
+- **Added 2 Net-New Static Entries & 16 Dynamic Rules**: Audited the embedded `v2.40.1` Web UI `main.js` bundle, adding `Enlarged media` / `Secondary action` (zero-duplicate dictionary at **`6,405`** keys) and dynamic rules covering enlarged media captions, browser sign-in prompts, multi-model comparison, plugin/workspace error toasts, `See N more <kind>`, reference counts, stop-selected/stopping tasks, blocked downloads, call recording deletion, unnamed agents/skills, timers, and Chrome cookie import failures (`DYNAMIC_RULES` at **`777`** groups, all `$`-safe, idempotent, and non-overlapping with `aria-label`-only guards).
+- **Regression Coverage**: Added `tests/ticket-75-v2401-features.test.js` and registered it in `tests/run-all-tests.js` (`90` test suites total).
+
+---
+
 <a id="unreleased-master"></a>
 ## Unreleased (master) — Control Center System/Env Proxy Tunneling, macOS v2.40.0 Signed Launch Fix & Settings Search/Schedule Refinements (Fixes #160, PR #159 `@Muzhen2000`, PR #158 `@renayorha`)
 
