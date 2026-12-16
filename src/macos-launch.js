@@ -365,4 +365,11 @@ async function launchMacLocalization(app, {
   }
 }
 
-module.exports = { launchMacLocalization, resolveMacApp };
+module.exports = {
+  launchMacLocalization,
+  resolveMacApp,
+  verifyOfficialApp,
+  connectPipe,
+  monitorWindows,
+  GOOGLE_SIGNATURE,
+};
