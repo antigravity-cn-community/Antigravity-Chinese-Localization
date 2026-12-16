@@ -371,5 +371,4 @@ module.exports = {
   verifyOfficialApp,
   connectPipe,
   monitorWindows,
-  GOOGLE_SIGNATURE,
 };

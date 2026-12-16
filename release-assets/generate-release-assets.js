@@ -10,7 +10,6 @@ const ITEMS_TO_ZIP = [
   'app.asar.ready',
   'src',
   'scripts',
-  'macos-launcher',
   '.gitattributes',
   'package.json',
   'index.html',
@@ -75,7 +74,6 @@ def add_file(zf, full_path, arcname):
     is_win_batch = lower.endswith(".bat") or lower.endswith(".cmd")
     is_lf_text = (
         lower.endswith(".js")
-        or lower.endswith(".swift")
         or lower.endswith(".json")
         or lower.endswith(".md")
         or lower.endswith(".html")
@@ -125,11 +123,7 @@ with zipfile.ZipFile(zip_dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             count += 1
         elif os.path.isdir(target):
             for dirpath, dirnames, filenames in os.walk(target):
-                rel_dir = os.path.relpath(dirpath, root_dir).replace("\\\\", "/")
-                skip_dirs = set(SKIP_NAMES)
-                if rel_dir == "macos-launcher":
-                    skip_dirs.update({"build", "dist"})
-                dirnames[:] = sorted(d for d in dirnames if d not in skip_dirs)
+                dirnames[:] = sorted(d for d in dirnames if d not in SKIP_NAMES)
                 for fn in sorted(filenames):
                     if fn in SKIP_NAMES:
                         continue

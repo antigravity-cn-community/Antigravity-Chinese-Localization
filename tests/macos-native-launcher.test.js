@@ -12,28 +12,17 @@ const { PassThrough } = require('node:stream');
 const ROOT = path.resolve(__dirname, '..');
 const LAUNCHER_DIR = path.join(ROOT, 'macos-launcher');
 const { runLauncherHelper } = require('../macos-launcher/helper');
-const { buildReleaseZip } = require('../release-assets/generate-release-assets');
 
-function createMockChild({
-  pid = 4321,
-  autoLocalize = true,
-  emitSpawnError = false,
-} = {}) {
+function createMockChild({ pid = 4321, autoLocalize = true, emitSpawnError = false } = {}) {
   const child = new EventEmitter();
   child.pid = emitSpawnError ? undefined : pid;
   child.stdio = [null, null, null, new PassThrough(), new PassThrough()];
   child.killCalls = 0;
   child.unrefCalled = false;
-  child.kill = () => {
-    child.killCalls++;
-  };
-  child.unref = () => {
-    child.unrefCalled = true;
-  };
+  child.kill = () => { child.killCalls++; };
+  child.unref = () => { child.unrefCalled = true; };
   child.reply = msg => {
-    if (!child.stdio[4].destroyed) {
-      child.stdio[4].write(JSON.stringify(msg) + '\0');
-    }
+    if (!child.stdio[4].destroyed) child.stdio[4].write(JSON.stringify(msg) + '\0');
   };
 
   if (emitSpawnError) {
@@ -46,22 +35,14 @@ function createMockChild({
   }
 
   child.stdio[3].on('data', chunk => {
-    const raw = String(chunk);
-    for (const part of raw.split('\0').filter(Boolean)) {
-      const call = JSON.parse(part);
-      const { id, method, params } = call;
+    for (const part of String(chunk).split('\0').filter(Boolean)) {
+      const { id, method, params } = JSON.parse(part);
       let result = {};
-      if (method === 'Target.attachToTarget') {
-        result = { sessionId: params.targetId };
-      } else if (method === 'Page.getFrameTree') {
-        result = { frameTree: { frame: { id: 'main', url: 'http://127.0.0.1:50123/conversation/42' } } };
-      } else if (method === 'Page.addScriptToEvaluateOnNewDocument') {
-        result = { identifier: 'world-1' };
-      } else if (method === 'Page.createIsolatedWorld') {
-        result = { executionContextId: 77 };
-      } else if (method === 'Runtime.evaluate') {
-        result = { result: { value: true } };
-      }
+      if (method === 'Target.attachToTarget') result = { sessionId: params.targetId };
+      else if (method === 'Page.getFrameTree') result = { frameTree: { frame: { id: 'main', url: 'http://127.0.0.1:50123/conversation/42' } } };
+      else if (method === 'Page.addScriptToEvaluateOnNewDocument') result = { identifier: 'world-1' };
+      else if (method === 'Page.createIsolatedWorld') result = { executionContextId: 77 };
+      else if (method === 'Runtime.evaluate') result = { result: { value: true } };
 
       setImmediate(() => {
         if (child.stdio[4].destroyed) return;
@@ -69,19 +50,12 @@ function createMockChild({
         if (method === 'Target.setDiscoverTargets' && autoLocalize) {
           child.reply({
             method: 'Target.targetCreated',
-            params: {
-              targetInfo: {
-                targetId: 'hub',
-                type: 'page',
-                url: 'http://127.0.0.1:50123/conversation/42',
-              },
-            },
+            params: { targetInfo: { targetId: 'hub', type: 'page', url: 'http://127.0.0.1:50123/conversation/42' } },
           });
         }
       });
     }
   });
-
   return child;
 }
 
@@ -99,38 +73,20 @@ function createBufferWriter(lines) {
   };
 }
 
-function readZipCentralEntries(zipPath) {
-  const buf = fs.readFileSync(zipPath);
-  const eocdSig = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
-  let eocdOffset = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
-    if (buf.subarray(i, i + 4).equals(eocdSig)) {
-      eocdOffset = i;
-      break;
-    }
-  }
-  assert.notEqual(eocdOffset, -1, 'ZIP EOCD record not found');
-  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
-  const cdSize = buf.readUInt32LE(eocdOffset + 12);
-  const entries = new Map();
-  let pos = cdOffset;
-  while (pos < cdOffset + cdSize) {
-    assert.equal(buf.readUInt32LE(pos), 0x02014b50, 'Invalid central directory header');
-    const nameLen = buf.readUInt16LE(pos + 28);
-    const extraLen = buf.readUInt16LE(pos + 30);
-    const commentLen = buf.readUInt16LE(pos + 32);
-    const externalAttr = buf.readUInt32LE(pos + 38);
-    const name = buf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
-    entries.set(name, (externalAttr >>> 16) & 0o777);
-    pos += 46 + nameLen + extraLen + commentLen;
-  }
-  return entries;
+function waitForLine(lines, expected) {
+  return new Promise(resolve => {
+    const timer = setInterval(() => {
+      if (lines.includes(expected)) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 10);
+  });
 }
 
 test('helper.js 正常启动并在窗口就绪与退出后正确回收资源（不杀进程）', async () => {
   const child = createMockChild({ pid: 4321, autoLocalize: true });
   const lines = [];
-  const proc = new EventEmitter();
   const timersBefore = process.getActiveResourcesInfo().filter(x => x === 'Timeout').length;
 
   const run = runLauncherHelper({
@@ -141,22 +97,14 @@ test('helper.js 正常启动并在窗口就绪与退出后正确回收资源（�
     stderr: createBufferWriter([]),
     waitTimeoutMs: 500,
     disconnectGraceMs: 40,
-    processObj: proc,
+    processObj: new EventEmitter(),
   });
 
-  await new Promise(resolve => {
-    const check = setInterval(() => {
-      if (lines.includes('ready')) {
-        clearInterval(check);
-        resolve();
-      }
-    }, 10);
-  });
+  await waitForLine(lines, 'ready');
   child.emit('exit', 0, null);
   const outcome = await run;
 
-  const timersAfter = process.getActiveResourcesInfo().filter(x => x === 'Timeout').length;
-  assert.equal(timersAfter, timersBefore);
+  assert.equal(process.getActiveResourcesInfo().filter(x => x === 'Timeout').length, timersBefore);
   assert.deepEqual(lines, ['pid 4321', 'ready', 'exited 0']);
   assert.equal(outcome.exitCode, 0);
   assert.equal(child.killCalls, 0);
@@ -167,7 +115,6 @@ test('helper.js 正常启动并在窗口就绪与退出后正确回收资源（�
 test('helper.js 超时未就绪时发送 waiting 且保留原版进程与管道，仍可延迟汉化', async () => {
   const child = createMockChild({ pid: 5555, autoLocalize: false });
   const lines = [];
-  const proc = new EventEmitter();
 
   const run = runLauncherHelper({
     appPath: '/Applications/Antigravity.app',
@@ -177,38 +124,17 @@ test('helper.js 超时未就绪时发送 waiting 且保留原版进程与管道�
     stderr: createBufferWriter([]),
     waitTimeoutMs: 25,
     disconnectGraceMs: 40,
-    processObj: proc,
+    processObj: new EventEmitter(),
   });
 
-  await new Promise(resolve => {
-    const check = setInterval(() => {
-      if (lines.includes('waiting')) {
-        clearInterval(check);
-        resolve();
-      }
-    }, 10);
-  });
+  await waitForLine(lines, 'waiting');
   assert.equal(child.killCalls, 0);
 
-  // Late window arrives after waiting prompt
   child.reply({
     method: 'Target.targetCreated',
-    params: {
-      targetInfo: {
-        targetId: 'hub',
-        type: 'page',
-        url: 'http://127.0.0.1:50123/conversation/42',
-      },
-    },
+    params: { targetInfo: { targetId: 'hub', type: 'page', url: 'http://127.0.0.1:50123/conversation/42' } },
   });
-  await new Promise(resolve => {
-    const check = setInterval(() => {
-      if (lines.includes('ready')) {
-        clearInterval(check);
-        resolve();
-      }
-    }, 10);
-  });
+  await waitForLine(lines, 'ready');
   child.emit('exit', 0, null);
   const outcome = await run;
   assert.deepEqual(lines, ['pid 5555', 'waiting', 'ready', 'exited 0']);
@@ -219,7 +145,6 @@ test('helper.js 超时未就绪时发送 waiting 且保留原版进程与管道�
 test('helper.js 在官方进程存活但管道断开时汇报 disconnected 而不强制结束进程', async () => {
   const child = createMockChild({ pid: 6789, autoLocalize: false });
   const lines = [];
-  const proc = new EventEmitter();
   const timersBefore = process.getActiveResourcesInfo().filter(x => x === 'Timeout').length;
 
   const run = runLauncherHelper({
@@ -230,14 +155,13 @@ test('helper.js 在官方进程存活但管道断开时汇报 disconnected 而�
     stderr: createBufferWriter([]),
     waitTimeoutMs: 500,
     disconnectGraceMs: 25,
-    processObj: proc,
+    processObj: new EventEmitter(),
   });
 
   setTimeout(() => child.stdio[4].end(), 15);
   const outcome = await run;
 
-  const timersAfter = process.getActiveResourcesInfo().filter(x => x === 'Timeout').length;
-  assert.equal(timersAfter, timersBefore);
+  assert.equal(process.getActiveResourcesInfo().filter(x => x === 'Timeout').length, timersBefore);
   assert.deepEqual(lines, ['pid 6789', 'disconnected']);
   assert.equal(outcome.status, 'disconnected');
   assert.equal(outcome.exitCode, 1);
@@ -249,7 +173,6 @@ test('helper.js 在官方进程存活但管道断开时汇报 disconnected 而�
 test('helper.js 管道关闭紧接正常退出时不误报 disconnected', async () => {
   const child = createMockChild({ pid: 7001, autoLocalize: true });
   const lines = [];
-  const proc = new EventEmitter();
 
   const run = runLauncherHelper({
     appPath: '/Applications/Antigravity.app',
@@ -259,17 +182,10 @@ test('helper.js 管道关闭紧接正常退出时不误报 disconnected', async 
     stderr: createBufferWriter([]),
     waitTimeoutMs: 500,
     disconnectGraceMs: 80,
-    processObj: proc,
+    processObj: new EventEmitter(),
   });
 
-  await new Promise(resolve => {
-    const check = setInterval(() => {
-      if (lines.includes('ready')) {
-        clearInterval(check);
-        resolve();
-      }
-    }, 10);
-  });
+  await waitForLine(lines, 'ready');
   child.stdio[4].end();
   setTimeout(() => child.emit('exit', 0, null), 15);
   const outcome = await run;
@@ -283,13 +199,8 @@ test('helper.js 处理签名校验失败、spawn 失败与自身 SIGTERM 分离�
   let spawned = false;
   const verifyRes = await runLauncherHelper({
     appPath: '/Applications/Antigravity.app',
-    spawn: () => {
-      spawned = true;
-      return createMockChild();
-    },
-    verifyOfficialApp: () => {
-      throw new Error('bad sig');
-    },
+    spawn: () => { spawned = true; return createMockChild(); },
+    verifyOfficialApp: () => { throw new Error('bad sig'); },
     stdout: createBufferWriter(verifyLines),
     stderr: createBufferWriter([]),
   });
@@ -333,7 +244,7 @@ test('helper.js 处理签名校验失败、spawn 失败与自身 SIGTERM 分离�
   assert(detachChild.stdio[3].destroyed && detachChild.stdio[4].destroyed);
 });
 
-test('macos-launcher 源码安全、隐私卫生、换行符与发布打包校验', () => {
+test('macos-launcher 源码安全、隐私卫生与换行符校验', () => {
   const files = [];
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -372,40 +283,8 @@ test('macos-launcher 源码安全、隐私卫生、换行符与发布打包校�
 
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   assert(gitignore.includes('/macos-launcher/build/') && gitignore.includes('/macos-launcher/dist/'));
-
   const gitattributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
   assert.match(gitattributes, /^\*\.swift text eol=lf$/m);
-
-  // Verify release zip packaging includes macos-launcher with 0755 scripts and skips build/dist
-  const tmpStage = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-launcher-zip-'));
-  try {
-    fs.cpSync(LAUNCHER_DIR, path.join(tmpStage, 'macos-launcher'), { recursive: true });
-    fs.mkdirSync(path.join(tmpStage, 'macos-launcher', 'dist', 'Dummy.app'), { recursive: true });
-    fs.writeFileSync(path.join(tmpStage, 'macos-launcher', 'dist', 'Dummy.app', 'junk'), 'ignored');
-    fs.mkdirSync(path.join(tmpStage, 'macos-launcher', 'build'), { recursive: true });
-    fs.writeFileSync(path.join(tmpStage, 'macos-launcher', 'build', 'junk'), 'ignored');
-
-    const zipPath = path.join(tmpStage, 'release.zip');
-    buildReleaseZip({
-      rootDir: tmpStage,
-      zipDest: zipPath,
-      items: ['macos-launcher'],
-      optionalItems: [],
-    });
-
-    const entries = readZipCentralEntries(zipPath);
-    assert.equal(entries.get('macos-launcher/build.sh'), 0o755);
-    assert.equal(entries.get('macos-launcher/uninstall.sh'), 0o755);
-    assert.equal(entries.has('macos-launcher/helper.js'), true);
-    assert.equal(entries.has('macos-launcher/swift/Launcher.swift'), true);
-    assert.equal(entries.has('macos-launcher/swift/Icon.swift'), true);
-    for (const name of entries.keys()) {
-      assert(!name.startsWith('macos-launcher/dist/'), `ZIP 不应包含 dist/: ${name}`);
-      assert(!name.startsWith('macos-launcher/build/'), `ZIP 不应包含 build/: ${name}`);
-    }
-  } finally {
-    fs.rmSync(tmpStage, { recursive: true, force: true });
-  }
 });
 
 test('macOS 原生启动器端到端构建、签名校验与独立卸载', { skip: process.platform !== 'darwin' }, t => {
@@ -429,9 +308,7 @@ test('macOS 原生启动器端到端构建、签名校验与独立卸载', { ski
   assert(fs.existsSync(iconFile) && fs.statSync(iconFile).size > 1000, '缺少有效图标 Chinese.icns');
   execFileSync('/usr/bin/plutil', ['-lint', plistFile], { stdio: 'pipe' });
 
-  const bundleId = execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleIdentifier', plistFile], {
-    encoding: 'utf8',
-  }).trim();
+  const bundleId = execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleIdentifier', plistFile], { encoding: 'utf8' }).trim();
   assert.equal(bundleId, 'io.github.antigravity-cn-community.zh-launcher');
 
   for (const jsFile of ['macos-launch.js', 'build-injection.js', 'dictionary.js', 'dom-translator.js']) {
@@ -442,17 +319,16 @@ test('macOS 原生启动器端到端构建、签名校验与独立卸载', { ski
 
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', builtApp], { stdio: 'pipe' });
 
-  // Uninstall script removes only the Chinese launcher and leaves official Antigravity.app untouched
   const dummyOfficial = path.join(tmpOut, 'Antigravity.app');
   fs.mkdirSync(dummyOfficial, { recursive: true });
   fs.writeFileSync(path.join(dummyOfficial, 'marker'), 'official');
 
-  const uninstallRes = spawnSync('bash', [path.join(LAUNCHER_DIR, 'uninstall.sh'), '--path', tmpOut, '--yes'], {
+  const uninstallRes = spawnSync('bash', [path.join(LAUNCHER_DIR, 'build.sh'), '--uninstall', '--path', tmpOut, '--yes'], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 30000,
   });
-  assert.equal(uninstallRes.status, 0, `uninstall.sh 失败:\n${uninstallRes.stdout}\n${uninstallRes.stderr}`);
+  assert.equal(uninstallRes.status, 0, `build.sh --uninstall 失败:\n${uninstallRes.stdout}\n${uninstallRes.stderr}`);
   assert.equal(fs.existsSync(builtApp), false, '卸载后应移除中文启动器');
   assert.equal(fs.readFileSync(path.join(dummyOfficial, 'marker'), 'utf8'), 'official', '不得触碰官方 Antigravity.app');
 });

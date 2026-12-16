@@ -13,16 +13,9 @@ for size in [16, 32, 128, 256, 512] {
     for factor in [1, 2] {
         let pixels = size * factor
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: pixels,
-            pixelsHigh: pixels,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
+            bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ), let gc = NSGraphicsContext(bitmapImageRep: bitmap) else {
             fputs("Failed to allocate bitmap context\n", stderr)
             exit(1)
@@ -37,35 +30,22 @@ for size in [16, 32, 128, 256, 512] {
         let frame = NSRect(x: 100, y: 100, width: 824, height: 824)
         let background = NSBezierPath(roundedRect: frame, xRadius: 192, yRadius: 192)
         ctx.saveGState()
-        ctx.setShadow(
-            offset: CGSize(width: 0, height: -14),
-            blur: 24,
-            color: NSColor.black.withAlphaComponent(0.24).cgColor
-        )
+        ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 24, color: NSColor.black.withAlphaComponent(0.24).cgColor)
         NSColor.white.setFill()
         background.fill()
         ctx.restoreGState()
 
         background.addClip()
-        let gradient = NSGradient(colors: [
+        NSGradient(colors: [
             NSColor(srgbRed: 0.07, green: 0.66, blue: 0.89, alpha: 1),
             NSColor(srgbRed: 0.16, green: 0.32, blue: 0.94, alpha: 1),
             NSColor(srgbRed: 0.39, green: 0.13, blue: 0.79, alpha: 1),
-        ])!
-        gradient.draw(in: frame, angle: -55)
+        ])!.draw(in: frame, angle: -55)
 
         let arc = NSBezierPath()
         arc.move(to: NSPoint(x: 236, y: 341))
-        arc.curve(
-            to: NSPoint(x: 512, y: 758),
-            controlPoint1: NSPoint(x: 365, y: 398),
-            controlPoint2: NSPoint(x: 421, y: 758)
-        )
-        arc.curve(
-            to: NSPoint(x: 788, y: 341),
-            controlPoint1: NSPoint(x: 603, y: 758),
-            controlPoint2: NSPoint(x: 659, y: 398)
-        )
+        arc.curve(to: NSPoint(x: 512, y: 758), controlPoint1: NSPoint(x: 365, y: 398), controlPoint2: NSPoint(x: 421, y: 758))
+        arc.curve(to: NSPoint(x: 788, y: 341), controlPoint1: NSPoint(x: 603, y: 758), controlPoint2: NSPoint(x: 659, y: 398))
         arc.lineWidth = 95
         arc.lineCapStyle = .round
         NSColor.white.setStroke()
@@ -75,17 +55,13 @@ for size in [16, 32, 128, 256, 512] {
         NSColor.white.setFill()
         NSBezierPath(roundedRect: badge, xRadius: 110, yRadius: 110).fill()
 
-        let font = NSFont(name: "PingFangSC-Semibold", size: 285) ?? NSFont.boldSystemFont(ofSize: 285)
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
+            .font: NSFont(name: "PingFangSC-Semibold", size: 285) ?? NSFont.boldSystemFont(ofSize: 285),
             .foregroundColor: NSColor(srgbRed: 0.18, green: 0.23, blue: 0.72, alpha: 1),
         ]
         let label = "中" as NSString
         let bounds = label.size(withAttributes: attrs)
-        label.draw(
-            at: NSPoint(x: badge.midX - bounds.width / 2, y: badge.midY - bounds.height / 2 + 6),
-            withAttributes: attrs
-        )
+        label.draw(at: NSPoint(x: badge.midX - bounds.width / 2, y: badge.midY - bounds.height / 2 + 6), withAttributes: attrs)
 
         gc.flushGraphics()
         NSGraphicsContext.restoreGraphicsState()

@@ -7,240 +7,143 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 APP_NAME="Antigravity 中文版.app"
 BUNDLE_ID="io.github.antigravity-cn-community.zh-launcher"
 
+MODE="build"
 OUTPUT_DIR="$SCRIPT_DIR/dist"
 INSTALL=0
 INSTALL_DIR=""
-APP_PATH=""
-CLEAN=0
+UNINSTALL_PATH=""
+ASSUME_YES=0
 
 usage() {
   cat <<'EOF'
 Usage: build.sh [options]
 
-Build a signature-preserving macOS Chinese launcher ("Antigravity 中文版.app")
-from the shared repository translation engine and signed-launch module.
+Build, install, or uninstall "Antigravity 中文版.app" using the repository's
+shared localization engine and signature-preserving pipe launcher.
 
 Options:
   --output <dir>       Output directory for the built .app (default: macos-launcher/dist)
   --install            Install the built .app after building
-  --install-dir <dir>  Target Applications directory (default: /Applications if writable, else ~/Applications)
-  --app-path <path>    Optional custom Antigravity.app path to embed as AntigravityAppPath in Info.plist
-  --clean              Remove build/ and dist/ artifacts under macos-launcher/ before building
+  --install-dir <dir>  Target Applications directory (default: /Applications or ~/Applications)
+  --uninstall          Remove only "Antigravity 中文版.app" (never touches Antigravity.app)
+  --path <dir>         Directory to uninstall from (used with --uninstall)
+  -y, --yes            Skip uninstall confirmation prompt
   -h, --help           Show this help message
 EOF
 }
 
 resolve_path() {
-  local raw="$1"
-  if [[ "$raw" = /* ]]; then
-    printf '%s\n' "$raw"
-  else
-    printf '%s/%s\n' "$CALLER_PWD" "$raw"
-  fi
+  [[ "$1" = /* ]] && printf '%s\n' "$1" || printf '%s/%s\n' "$CALLER_PWD" "$1"
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --output)
-      [[ $# -ge 2 ]] || { echo "Error: --output requires a directory argument." >&2; exit 1; }
-      OUTPUT_DIR="$(resolve_path "$2")"
-      shift 2
-      ;;
-    --install)
-      INSTALL=1
-      shift
-      ;;
-    --install-dir)
-      [[ $# -ge 2 ]] || { echo "Error: --install-dir requires a directory argument." >&2; exit 1; }
-      INSTALL_DIR="$(resolve_path "$2")"
-      shift 2
-      ;;
-    --app-path)
-      [[ $# -ge 2 ]] || { echo "Error: --app-path requires a path argument." >&2; exit 1; }
-      APP_PATH="$(resolve_path "$2")"
-      shift 2
-      ;;
-    --clean)
-      CLEAN=1
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Error: Unknown option '$1'" >&2
-      usage >&2
-      exit 1
-      ;;
+    --output) OUTPUT_DIR="$(resolve_path "${2:?--output requires a directory}")"; shift 2 ;;
+    --install) INSTALL=1; shift ;;
+    --install-dir) INSTALL_DIR="$(resolve_path "${2:?--install-dir requires a directory}")"; shift 2 ;;
+    --uninstall) MODE="uninstall"; shift ;;
+    --path) UNINSTALL_PATH="$(resolve_path "${2:?--path requires a directory}")"; shift 2 ;;
+    -y|--yes) ASSUME_YES=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "Error: macos-launcher/build.sh can only run on macOS (Darwin)." >&2
-  exit 1
+if [[ "$MODE" == "uninstall" ]]; then
+  candidates=()
+  if [[ -n "$UNINSTALL_PATH" ]]; then
+    candidates+=("$UNINSTALL_PATH/$APP_NAME")
+  else
+    candidates+=("/Applications/$APP_NAME" "$HOME/Applications/$APP_NAME")
+  fi
+  found=()
+  for item in "${candidates[@]}"; do [[ -d "$item" ]] && found+=("$item"); done
+  if [[ ${#found[@]} -eq 0 ]]; then echo "未发现已安装的「$APP_NAME」。"; exit 0; fi
+  echo "将仅移除以下中文启动器（不影响官方 Antigravity.app 与用户数据）："
+  printf '  - %s\n' "${found[@]}"
+  if [[ "$ASSUME_YES" -ne 1 ]]; then
+    read -r -p "输入 y 确认移除，其他输入取消: " answer
+    [[ "$answer" == "y" || "$answer" == "Y" ]] || { echo "已取消。"; exit 0; }
+  fi
+  for item in "${found[@]}"; do rm -rf "$item"; echo "已移除: $item"; done
+  exit 0
 fi
 
+[[ "$(uname -s)" == "Darwin" ]] || { echo "Error: build.sh requires macOS." >&2; exit 1; }
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
-
 for tool in swiftc iconutil codesign plutil node; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "Error: Required tool '$tool' was not found in PATH." >&2
-    exit 1
-  fi
+  command -v "$tool" >/dev/null 2>&1 || { echo "Error: '$tool' not found." >&2; exit 1; }
 done
-
-if ! node -e 'const [M, m] = process.versions.node.split(".").map(Number); process.exit((M > 18 || (M === 18 && m >= 18)) ? 0 : 1)'; then
-  echo "Error: Node.js >= 18.18.0 is required (found $(node -v))." >&2
-  exit 1
-fi
-
-for required_file in \
-  "$REPO_ROOT/package.json" \
-  "$REPO_ROOT/LICENSE" \
-  "$REPO_ROOT/src/macos-launch.js" \
-  "$REPO_ROOT/src/build-injection.js" \
-  "$REPO_ROOT/src/dictionary.js" \
-  "$REPO_ROOT/src/dom-translator.js" \
-  "$SCRIPT_DIR/helper.js" \
-  "$SCRIPT_DIR/swift/Icon.swift" \
-  "$SCRIPT_DIR/swift/Launcher.swift"; do
-  if [[ ! -f "$required_file" ]]; then
-    echo "Error: Required source file missing: $required_file" >&2
-    exit 1
-  fi
-done
-
-if [[ "$CLEAN" -eq 1 ]]; then
-  rm -rf "$SCRIPT_DIR/build" "$SCRIPT_DIR/dist"
-fi
+node -e 'const [M, m] = process.versions.node.split(".").map(Number); process.exit((M > 18 || (M === 18 && m >= 18)) ? 0 : 1)' || {
+  echo "Error: Node.js >= 18.18.0 is required." >&2; exit 1;
+}
 
 TMP_BASE="${TMPDIR:-/tmp}"
-TMP_BASE="${TMP_BASE%/}"
-WORK_TMP="$(mktemp -d "${TMP_BASE}/antigravity-zh-launcher.XXXXXXXX")"
-cleanup() {
-  rm -rf "$WORK_TMP"
-}
-trap cleanup EXIT
+WORK_TMP="$(mktemp -d "${TMP_BASE%/}/antigravity-zh-launcher.XXXXXXXX")"
+trap 'rm -rf "$WORK_TMP"' EXIT
+mkdir -p "$WORK_TMP/swift-cache" "$WORK_TMP/Chinese.iconset"
 
-SWIFT_CACHE="$WORK_TMP/swift-cache"
-ICONSET_DIR="$WORK_TMP/Chinese.iconset"
-ICON_BIN="$WORK_TMP/IconGen"
-ICNS_PATH="$WORK_TMP/Chinese.icns"
-LAUNCHER_BIN="$WORK_TMP/ZhLauncher"
-mkdir -p "$SWIFT_CACHE" "$ICONSET_DIR"
-
-echo "1. Generating launcher icon..."
-swiftc -module-cache-path "$SWIFT_CACHE" "$SCRIPT_DIR/swift/Icon.swift" -o "$ICON_BIN"
-"$ICON_BIN" "$ICONSET_DIR"
-iconutil -c icns "$ICONSET_DIR" -o "$ICNS_PATH"
-
-echo "2. Compiling native Swift launcher..."
-swiftc -module-cache-path "$SWIFT_CACHE" -O "$SCRIPT_DIR/swift/Launcher.swift" -o "$LAUNCHER_BIN"
+swiftc -module-cache-path "$WORK_TMP/swift-cache" "$SCRIPT_DIR/swift/Icon.swift" -o "$WORK_TMP/IconGen"
+"$WORK_TMP/IconGen" "$WORK_TMP/Chinese.iconset"
+iconutil -c icns "$WORK_TMP/Chinese.iconset" -o "$WORK_TMP/Chinese.icns"
+swiftc -module-cache-path "$WORK_TMP/swift-cache" -O "$SCRIPT_DIR/swift/Launcher.swift" -o "$WORK_TMP/ZhLauncher"
 
 APP_BUNDLE="$OUTPUT_DIR/$APP_NAME"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
-MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
-SRC_DIR="$RESOURCES_DIR/src"
-
-echo "3. Assembling $APP_BUNDLE..."
 rm -rf "$APP_BUNDLE"
-mkdir -p "$MACOS_DIR" "$SRC_DIR"
+mkdir -p "$CONTENTS_DIR/MacOS" "$RESOURCES_DIR/src"
 
-cp "$LAUNCHER_BIN" "$MACOS_DIR/ZhLauncher"
-chmod 755 "$MACOS_DIR/ZhLauncher"
-cp "$ICNS_PATH" "$RESOURCES_DIR/Chinese.icns"
+cp "$WORK_TMP/ZhLauncher" "$CONTENTS_DIR/MacOS/ZhLauncher"
+chmod 755 "$CONTENTS_DIR/MacOS/ZhLauncher"
+cp "$WORK_TMP/Chinese.icns" "$RESOURCES_DIR/Chinese.icns"
 cp "$REPO_ROOT/LICENSE" "$RESOURCES_DIR/LICENSE"
 cp "$SCRIPT_DIR/helper.js" "$RESOURCES_DIR/helper.js"
-
 for js_file in macos-launch.js build-injection.js dictionary.js dom-translator.js; do
-  cp "$REPO_ROOT/src/$js_file" "$SRC_DIR/$js_file"
+  cp "$REPO_ROOT/src/$js_file" "$RESOURCES_DIR/src/$js_file"
 done
 
-echo "4. Generating Info.plist and checking JavaScript syntax..."
-node - "$REPO_ROOT/package.json" "$CONTENTS_DIR/Info.plist" "$BUNDLE_ID" "$APP_PATH" <<'NODE'
+node - "$REPO_ROOT/package.json" "$CONTENTS_DIR/Info.plist" "$BUNDLE_ID" <<'NODE'
 'use strict';
 const fs = require('fs');
-
-const [pkgPath, plistPath, bundleId, appPath] = process.argv.slice(2);
-const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-const version = String(pkg.version || '1.0.0').trim();
-const numericParts = version.replace(/[^0-9.]/g, '').split('.').filter(Boolean);
-const buildVersion = numericParts.length ? numericParts.join('.') : '1';
-
-const escapeXml = str => String(str)
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&apos;');
-
-const optionalAppPath = appPath
-  ? `\t<key>AntigravityAppPath</key>\n\t<string>${escapeXml(appPath)}</string>\n`
-  : '';
-
-const plist = `<?xml version="1.0" encoding="UTF-8"?>
+const [pkgPath, plistPath, bundleId] = process.argv.slice(2);
+const ver = String(JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '1.0.0').trim();
+const buildVer = ver.replace(/[^0-9.]/g, '').split('.').filter(Boolean).join('.') || '1';
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-\t<key>CFBundleDevelopmentRegion</key>
-\t<string>zh-Hans</string>
-\t<key>CFBundleDisplayName</key>
-\t<string>Antigravity 中文版</string>
-\t<key>CFBundleExecutable</key>
-\t<string>ZhLauncher</string>
-\t<key>CFBundleIconFile</key>
-\t<string>Chinese.icns</string>
-\t<key>CFBundleIdentifier</key>
-\t<string>${escapeXml(bundleId)}</string>
-\t<key>CFBundleInfoDictionaryVersion</key>
-\t<string>6.0</string>
-\t<key>CFBundleName</key>
-\t<string>Antigravity 中文版</string>
-\t<key>CFBundlePackageType</key>
-\t<string>APPL</string>
-\t<key>CFBundleShortVersionString</key>
-\t<string>${escapeXml(version)}</string>
-\t<key>CFBundleVersion</key>
-\t<string>${escapeXml(buildVersion)}</string>
-\t<key>LSMinimumSystemVersion</key>
-\t<string>13.0</string>
-\t<key>LSUIElement</key>
-\t<true/>
-\t<key>NSHighResolutionCapable</key>
-\t<true/>
-${optionalAppPath}</dict>
-</plist>
-`;
-
-fs.writeFileSync(plistPath, plist, 'utf8');
+<plist version="1.0"><dict>
+\t<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+\t<key>CFBundleDisplayName</key><string>Antigravity 中文版</string>
+\t<key>CFBundleExecutable</key><string>ZhLauncher</string>
+\t<key>CFBundleIconFile</key><string>Chinese.icns</string>
+\t<key>CFBundleIdentifier</key><string>${esc(bundleId)}</string>
+\t<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+\t<key>CFBundleName</key><string>Antigravity 中文版</string>
+\t<key>CFBundlePackageType</key><string>APPL</string>
+\t<key>CFBundleShortVersionString</key><string>${esc(ver)}</string>
+\t<key>CFBundleVersion</key><string>${esc(buildVer)}</string>
+\t<key>LSMinimumSystemVersion</key><string>13.0</string>
+\t<key>LSUIElement</key><true/>
+\t<key>NSHighResolutionCapable</key><true/>
+</dict></plist>\n`, 'utf8');
 NODE
 
 plutil -lint "$CONTENTS_DIR/Info.plist" >/dev/null
 node --check "$RESOURCES_DIR/helper.js"
 for js_file in macos-launch.js build-injection.js dictionary.js dom-translator.js; do
-  node --check "$SRC_DIR/$js_file"
+  node --check "$RESOURCES_DIR/src/$js_file"
 done
 
-echo "5. Signing and verifying launcher bundle (official Antigravity.app is never modified)..."
 codesign --force --sign - --timestamp=none "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
-
 echo "Built: $APP_BUNDLE"
 
 if [[ "$INSTALL" -eq 1 ]]; then
-  if [[ -z "$INSTALL_DIR" ]]; then
-    if [[ -w "/Applications" ]]; then
-      INSTALL_DIR="/Applications"
-    else
-      INSTALL_DIR="$HOME/Applications"
-    fi
-  fi
+  [[ -n "$INSTALL_DIR" ]] || INSTALL_DIR=$([[ -w "/Applications" ]] && echo "/Applications" || echo "$HOME/Applications")
   mkdir -p "$INSTALL_DIR"
-  DEST_APP="$INSTALL_DIR/$APP_NAME"
-  rm -rf "$DEST_APP"
-  ditto "$APP_BUNDLE" "$DEST_APP"
-  codesign --verify --deep --strict "$DEST_APP"
-  echo "Installed: $DEST_APP"
+  rm -rf "$INSTALL_DIR/$APP_NAME"
+  ditto "$APP_BUNDLE" "$INSTALL_DIR/$APP_NAME"
+  codesign --verify --deep --strict "$INSTALL_DIR/$APP_NAME"
+  echo "Installed: $INSTALL_DIR/$APP_NAME"
 fi
