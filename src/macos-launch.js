@@ -14,11 +14,11 @@ const GOOGLE_SIGNATURE = 'identifier "com.google.antigravity" and anchor apple g
 const WORLD = 'Antigravity Chinese Localization';
 const HUB_BRIDGE = "typeof window.electronNative?.minimize === 'function' && typeof window.extensions?.sendAuthorities === 'function'";
 const LAUNCH_GUIDANCE = '请保存工作并正常退出 Antigravity，再运行 node localize.js --launch-signed。';
-const PRESERVED_APP_GUIDANCE = '官方 Antigravity 将继续以英文运行（未强制结束进程）。如需重新启用中文，' + LAUNCH_GUIDANCE;
+const PRESERVED_APP_GUIDANCE = '官方 Antigravity 可能仍在以英文运行（未强制结束进程）。如需重新启用中文，' + LAUNCH_GUIDANCE + ' 排障可设置 ANTIGRAVITY_LAUNCH_DEBUG=1。';
 
 function formatPreservedAppError(error) {
   const message = String(error?.message || '汉化未能完成。').trim();
-  if (message.includes('继续以英文运行')) return new Error(message);
+  if (message.includes('以英文运行')) return new Error(message);
   const base = message.endsWith(LAUNCH_GUIDANCE)
     ? message.slice(0, -LAUNCH_GUIDANCE.length).trim()
     : message;
@@ -307,7 +307,8 @@ async function launchMacLocalization(app, {
   debug = process.env.ANTIGRAVITY_LAUNCH_DEBUG === '1',
   onDebug = console.error,
 } = {}) {
-  if (isRunning?.()) throw new Error(LAUNCH_GUIDANCE);
+  // 1. Pre-existing official instance: never spawn a duplicate or touch it.
+  if (isRunning?.()) throw new Error('检测到 Antigravity 正在运行，未启动新实例。' + LAUNCH_GUIDANCE);
   verifyOfficialApp(app);
   const emitDebug = debug && typeof onDebug === 'function'
     ? (entry) => {
@@ -361,15 +362,18 @@ async function launchMacLocalization(app, {
       // The pipe can close just before the normal exit event arrives.
       const ended = await Promise.race([exit, sleep(300, null, { ref: false })]);
       if (ended && !ended.error && ready && ended.code === 0) return;
+      // 3. Localization failed/timed out/disconnected while spawned app stays alive: preserve user session.
       if (!exited) {
         emitDebug({ step: 'preserve-running-app', ready });
         throw formatPreservedAppError(result.error);
       }
       throw ended?.error || result.error;
     }
+    // 2. Spawn failure or early exit: no live child remains to preserve.
     if (result.error) throw result.error;
     if (!ready || result.code !== 0) throw new Error('Antigravity 未能正常启动或已异常退出。' + LAUNCH_GUIDANCE);
   } finally {
+    // 4. Translator-owned resources: release timers, pipe listeners/fds, and unref child so Node exits cleanly.
     clearTimeout(timeout);
     close();
     events.removeAllListeners();

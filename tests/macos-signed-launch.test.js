@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const cp = require('node:child_process');
+const { spawnSync } = cp;
 const { EventEmitter, once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -215,7 +216,7 @@ async function main() {
       }),
       err => {
         assert.match(err.message, /没有找到可汉化/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         assert.match(err.message, /正常退出/);
         return true;
       }
@@ -233,7 +234,11 @@ async function main() {
   child = null;
   await assert.rejects(launchMacLocalization(app), /无法通过 Google/);
   assert.equal(child, null);
-  await assert.rejects(launchMacLocalization(app, { isRunning: () => true }), /正常退出/);
+  await assert.rejects(launchMacLocalization(app, { isRunning: () => true }), err => {
+    assert.match(err.message, /正在运行/);
+    assert.match(err.message, /正常退出/);
+    return true;
+  });
   assert.equal(child, null);
 
   // Null JSON-RPC frame closes the pipe cleanly without throwing an uncaught TypeError
@@ -245,7 +250,7 @@ async function main() {
       launchMacLocalization(app, { startupTimeout: 500 }),
       err => {
         assert.match(err.message, /本地调试连接已关闭/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         assert.match(err.message, /正常退出/);
         return true;
       }
@@ -266,7 +271,7 @@ async function main() {
       launchMacLocalization(app, { startupTimeout: 500 }),
       err => {
         assert.match(err.message, /ERR_STREAM_DESTROYED/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         assert.match(err.message, /正常退出/);
         return true;
       }
@@ -287,7 +292,7 @@ async function main() {
       launchMacLocalization(app, { startupTimeout: 500 }),
       err => {
         assert.match(err.message, /discover failed/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         return true;
       }
     );
@@ -307,7 +312,7 @@ async function main() {
       launchMacLocalization(app, { startupTimeout: 60 }),
       err => {
         assert.match(err.message, /无法在 Antigravity 窗口加载中文词典/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         return true;
       }
     );
@@ -332,7 +337,7 @@ async function main() {
       }),
       err => {
         assert.match(err.message, /本地调试连接已关闭/);
-        assert.match(err.message, /继续以英文运行/);
+        assert.match(err.message, /以英文运行/);
         return true;
       }
     );
@@ -373,7 +378,7 @@ async function main() {
       launchMacLocalization(app, { startupTimeout: 1000 }),
       err => {
         assert.match(err.message, /ENOENT/);
-        assert(!err.message.includes('继续以英文运行'));
+        assert(!err.message.includes('以英文运行'));
         return true;
       }
     );
@@ -444,14 +449,85 @@ async function main() {
   }
 
   // Initial Target.setDiscoverTargets respects startupTimeout instead of hardcoded 6000ms
-  // and macos-launch.js never sends SIGTERM/SIGKILL to the official Antigravity process
   const macSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'macos-launch.js'), 'utf8');
   assert(
     macSrc.includes("send('Target.setDiscoverTargets', { discover: true }, undefined, startupTimeout)"),
     'Target.setDiscoverTargets must pass startupTimeout'
   );
-  assert(!macSrc.includes('SIGTERM') && !macSrc.includes('SIGKILL') && !macSrc.includes('.kill('),
-    'src/macos-launch.js must never terminate Antigravity when localization fails');
+
+  // Real harmless child-process integration test:
+  // Proves the launcher exits cleanly without hanging handles when localization times out,
+  // while leaving the spawned child alive over real OS anonymous pipes.
+  const integrationDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-real-lifecycle-'));
+  let harmlessPid = 0;
+  try {
+    const pidFile = path.join(integrationDir, 'child.pid');
+    const childScript = path.join(integrationDir, 'harmless-child.js');
+    const runnerScript = path.join(integrationDir, 'launcher-runner.js');
+    fs.writeFileSync(
+      childScript,
+      [
+        "const fs = require('fs');",
+        'fs.writeFileSync(process.argv[2], String(process.pid), "utf8");',
+        'const safetyExit = setTimeout(() => {}, 15000);',
+        'process.on("SIGTERM", () => { clearTimeout(safetyExit); process.exit(0); });',
+      ].join('\n'),
+      'utf8'
+    );
+    fs.writeFileSync(
+      runnerScript,
+      [
+        "const cp = require('node:child_process');",
+        'const realSpawn = cp.spawn;',
+        'cp.execFileSync = () => {};',
+        `cp.spawn = (_file, _args, options) => realSpawn(process.execPath, [${JSON.stringify(childScript)}, ${JSON.stringify(pidFile)}], { stdio: options.stdio });`,
+        `const { launchMacLocalization } = require(${JSON.stringify(path.join(__dirname, '..', 'src', 'macos-launch.js'))});`,
+        `launchMacLocalization(${JSON.stringify(app)}, { startupTimeout: 120 }).catch(err => { console.error(err.message); process.exitCode = 1; });`,
+      ].join('\n'),
+      'utf8'
+    );
+
+    const runRes = spawnSync(process.execPath, [runnerScript], {
+      cwd: path.join(__dirname, '..'),
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(runRes.error, undefined, `Real launcher process hung or failed: ${runRes.error?.message}`);
+    assert.equal(runRes.status, 1);
+    assert.equal(runRes.signal, null);
+    assert.match(runRes.stderr, /没有找到可汉化/);
+    assert.match(runRes.stderr, /以英文运行/);
+    assert.match(runRes.stderr, /正常退出/);
+    assert.match(runRes.stderr, /ANTIGRAVITY_LAUNCH_DEBUG=1/);
+
+    harmlessPid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+    assert(Number.isInteger(harmlessPid) && harmlessPid > 0);
+    // Child process must still be alive after launcher exited
+    process.kill(harmlessPid, 0);
+
+    // Re-running while app is alive immediately surfaces clear guidance without spawning another process
+    await assert.rejects(
+      launchMacLocalization(app, { isRunning: () => true }),
+      err => /正在运行/.test(err.message) && /正常退出/.test(err.message)
+    );
+  } finally {
+    if (harmlessPid > 0) {
+      try { process.kill(harmlessPid, 'SIGTERM'); } catch (_) {}
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline) {
+        try {
+          process.kill(harmlessPid, 0);
+        } catch (_) {
+          harmlessPid = 0;
+          break;
+        }
+      }
+      if (harmlessPid > 0) {
+        try { process.kill(harmlessPid, 'SIGKILL'); } catch (_) {}
+      }
+    }
+    fs.rmSync(integrationDir, { recursive: true, force: true });
+  }
   console.log('macOS signed launch scenarios passed.');
 }
 
