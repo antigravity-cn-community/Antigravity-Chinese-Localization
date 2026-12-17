@@ -4,6 +4,16 @@ This document tracks all version releases, core architecture adaptations, and fe
 
 ---
 
+<a id="v2413-2026-12-18"></a>
+## v2.41.3 (2026-12-18) — Official v2.41.3 Sync: Zero Code Delta in the Electron App Layer and Version-Metadata Update Only
+
+### 1. Official v2.41.3 Verification and Version Sync
+- **Full `app.asar` Comparison**: Unpacked the official `v2.41.3` installer and verified all `1,194` files (`202` `dist/` modules + `987` `node_modules/` files); the file tree matches `v2.41.2`, with only the `package.json` version bump from `2.41.2` to `2.41.3`. No code changes and no new UI copy, so the existing `6,742` zero-duplicate entries and `808` dynamic rules remain fully compatible.
+- **Version Metadata & Docs Sync**: Updated `CURRENT_VERSION` / `RELEASE_VERSION` in `localize.js`, `package.json`, `extracted/package.json`, the `index.html` control-center version, and both bilingual doc sets; rebuilt `app.asar.ready` (`10,060,730` bytes / `9.59 MiB`) with the `--unpack icon.ico` and `--unpack-dir "**/chrome-devtools-mcp{,/**}"` rules unchanged.
+- **Verification**: `node localize.js --check-status` reports a version match (`isMatch: true`) and `--auto-restore` deploys successfully; post-install unpacking confirms `dist/preload.js` Chinese content and complete menu/tray/remote-module translations.
+
+---
+
 <a id="v2412-2026-12-17"></a>
 ## v2.41.2 (2026-12-17) — Official v2.41.2 Sync, 24.7x Faster Settings Tab Switching, macOS Session Preservation & Native Chinese Launcher (PR #176 `@renayorha`, Fixes #178, PR #179 & PR #180 `@jchen0102`)
 

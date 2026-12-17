@@ -4,6 +4,16 @@
 
 ---
 
+<a id="v2413-2026-12-18"></a>
+## v2.41.3 (2026-12-18) — 同步适配官方 v2.41.3：Electron 应用层零代码差异与纯版本元数据更新
+
+### 1. 官方 v2.41.3 核验与版本同步
+- **官方 `app.asar` 全量比对**：解包官方 `v2.41.3` 安装包核验全部 `1,194` 个文件（`202` 个 `dist/` 模块 + `987` 个 `node_modules/` 文件），文件树与 `v2.41.2` 一致，仅 `package.json` 版本号由 `2.41.2` 更新为 `2.41.3`；无代码变更，现有 `6,742` 条零重复词典与 `808` 组动态规则完全兼容，零新增界面文案。
+- **版本元数据与文档同步**：更新 `localize.js` 的 `CURRENT_VERSION` / `RELEASE_VERSION`、`package.json`、`extracted/package.json`、`index.html` 控制中心版本及双语文档；重建 `app.asar.ready`（`10,060,730` 字节 / `9.59 MiB`），`--unpack icon.ico` 与 `--unpack-dir "**/chrome-devtools-mcp{,/**}"` 外置规则保持不变。
+- **验证**：`node localize.js --check-status` 版本匹配（`isMatch: true`），`--auto-restore` 部署成功；解包核验 `dist/preload.js` 中文内容与菜单/托盘/远程模块译文完整。
+
+---
+
 <a id="v2412-2026-12-17"></a>
 ## v2.41.2 (2026-12-17) — 适配官方 2.41.2 版本、整合设置页 24.7x 切页性能优化、macOS 免改包防误杀与原生一键中文启动器（整合 PR #176 `@renayorha`、Fixes #178、PR #179 & PR #180 `@jchen0102`）
 
