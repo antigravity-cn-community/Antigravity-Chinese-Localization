@@ -1146,7 +1146,7 @@ for (const [en, zh] of [
   const enabled = mockEl('button', [mockText('Enabled')], { 'data-testid': 'chat-automation-card-enabled' });
   translateNode(mockEl('div', [revert]));
   translateNode(mockEl('div', [enabled, mockText('Memory')], { 'data-markdown-root': '' }));
-  check('仅放行语言提示和自动化卡片的操作', [revert.textContent, enabled.textContent], ['还原', '已启用']);
+  check('语言提示跳转到设置，自动化卡片显示启用状态', [revert.textContent, enabled.textContent], ['更改语言', '已启用']);
   const plain = mockEl('div', [mockEl('span', [mockText('Memory')]), mockEl('span', [mockText('Revert')])]);
   translateNode(plain);
   check('保留同名外部内容', plain.textContent, 'MemoryRevert');

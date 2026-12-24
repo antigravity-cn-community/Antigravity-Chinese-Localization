@@ -558,6 +558,170 @@ for (const [en, zh] of v243DynamicCases) {
   );
 }
 
+// 2.43.1：计划摘要和编辑器使用不同的渲染路径。弹出菜单挂在编辑器外。
+{
+  const caption = v => mockEl('span', [mockText(v)], {}, ['text-muted-foreground', 'select-none']);
+  const control = (id, v, attrs = {}) => mockEl('button', [
+    mockEl('span', [mockText(v)], {}, ['truncate', 'select-none']),
+  ], { 'data-testid': 'schedule-' + id, ...attrs });
+  const at = caption('at'), on = caption('on'), date = caption('on the');
+  const time = control('time', '9:30 PM', { 'aria-label': 'Time' });
+  const unit = control('custom-unit', 'week'), day = control('day-of-month', '21st');
+  const zone = mockEl('span', [mockText('PST')], { 'data-testid': 'schedule-timezone', title: 'America/Los_Angeles' });
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    .map(name => mockEl('button', [mockText(name[0])], { 'aria-label': name }));
+  const group = mockEl('div', days, { 'data-slot': 'toggle-group', 'aria-label': 'Days' });
+  const custom = mockEl('div', [mockEl('div', [unit, date, day, on, group, at, time, zone])], { 'data-testid': 'schedule-custom' });
+  translateNode(mockEl('div', [custom], { 'data-testid': 'automation-schedule-editor' }));
+  check('计划编辑器的单位、日期和时间', [unit, date, day, on, at, time].map(e => e.textContent),
+    ['周', '运行日', '21日', '运行日', '时间', '21:30']);
+  check('计划编辑器不改时区', [time.getAttribute('aria-label'), zone.textContent, zone.getAttribute('title')],
+    ['运行时间', 'PST', 'America/Los_Angeles']);
+  check('通过星期全称区分两个 T 和两个 S', [group.textContent, days[1].getAttribute('aria-label'), days[3].getAttribute('aria-label')],
+    ['一二三四五六日', '星期二', '星期四']);
+  check('运行日选择框的辅助说明', group.getAttribute('aria-label'), '选择运行日');
+  for (const [id, value, src, expected] of [
+    ['time', '0:0', '12:00 AM', '00:00'], ['time', '12:30', '12:30\u202fPM', '12:30'],
+    ['custom-unit', 'month', 'month', '月'], ['day-of-month', '3', '3rd', '3日'],
+    ['day-of-month', '12', '12th', '12日'], ['day-of-month', '22', '22nd', '22日'],
+    ['day-of-month', '32', '32nd', '32nd'], ['time', 'invalid', '9:67 PM', '9:67 PM'],
+  ]) {
+    const option = mockEl('div', [mockEl('div', [mockEl('span', [mockText(src)], {}, ['truncate'])])],
+      { role: 'option', 'data-testid': 'schedule-' + id + '-option', 'data-value': value });
+    translateNode(option);
+    check('计划选项只翻译显示文字 ' + src, [option.textContent, option.getAttribute('data-value')], [expected, value]);
+  }
+  for (const [key, label, expected] of [['last', 'Last', '上次'], ['next', 'Next', '下次']]) {
+    const mobile = mockEl('span', [mockText(label)], {}, ['text-muted-foreground']);
+    translateNode(mockEl('span', [mobile, mockEl('span', [], { 'data-testid': 'automation-' + key + '-run' })]));
+    check('窄窗口运行时间 ' + label, mobile.textContent, expected);
+  }
+  const words = ['Next', 'on', 'at', 'week', 'month', '21st', '9:30 PM', 'T'];
+  const plain = words.map(caption);
+  translateNode(mockEl('div', plain));
+  check('计划控件之外不套用短词和时间规则', plain.map(e => e.textContent), ['下一步', ...words.slice(1)]);
+}
+
+// 官方中文模板可能嵌入英文配额周期，任务状态和侧边提问计数也会由前端直接拼接。
+for (const [src, expected] of [
+  ['已兑换 Gemini 配额重置！Gemini 5-hour limit 已恢复至 100%。', '已兑换 Gemini 配额重置！Gemini 5 小时限额已恢复至 100%。'],
+  ['已兑换 Gemini 配额重置！Gemini 5-hour and 7-day limits 已恢复至 100%。', '已兑换 Gemini 配额重置！Gemini 5 小时与 7 天限额已恢复至 100%。'],
+  ['3 subagents/tasks running', '共 3 个子智能体和任务正在运行'],
+  ['Waiting for 2 timers, 3 tasks running', '正在等待 2 个定时器，3 个任务正在运行'],
+  ['2 tasks running, 1 blocked', '2 个任务正在运行，1 个子智能体受阻'],
+  ['Waiting for 2 timers, 3 subagents/tasks running, 1 blocked', '正在等待 2 个定时器，共 3 个子智能体和任务正在运行，1 个子智能体受阻'],
+  ['2 Help · 3 Side Questions', '2 项帮助 · 3 个侧边提问'],
+  ['1 Side Question', '1 个侧边提问'],
+  ['View 1 help and 2 side questions', '查看 1 项帮助和 2 个侧边提问'],
+  ['View 2 help items', '查看 2 项帮助'],
+  ['View 3 side questions', '查看 3 个侧边提问'],
+  ['3 tools · sign in for more', '3 个工具 · 登录以使用更多工具'],
+  ['3 chunks', '3 个内容片段'],
+  ['Reset 3 overrides', '重置 3 个覆盖项'],
+  ['View 1 help', '查看 1 项帮助'],
+  ['3 Help', '3 项帮助'],
+  ['1 subagent blocked', '1 个子智能体受阻'],
+  ['2 subagents running', '2 个子智能体正在运行'],
+  ['Waiting for 2 timers, 1 blocked', '正在等待 2 个定时器，1 个子智能体受阻'],
+  ['Waiting for timer, 1 task running', '正在等待定时器，1 个任务正在运行'],
+  ['Waiting for 5m timer, 2 subagents running', '正在等待 5 分钟定时器，2 个子智能体正在运行'],
+  ['Waiting for timer', '正在等待定时器'],
+  ['Waiting for 1 timer', '正在等待 1 个定时器'],
+  ['已兑换 Gemini 配额重置！Gemini limits 已恢复至 100%。', '已兑换 Gemini 配额重置！Gemini 限额已恢复至 100%。'],
+  ['Waiting for Settings timer, 1 task running', 'Waiting for Settings timer, 1 task running'],
+  ['Waiting for 2 timers, Settings', 'Waiting for 2 timers, Settings'],
+  ['已兑换 $&！Gemini 5-hour limit 已恢复至 100%。', '已兑换 $&！Gemini 5 小时限额已恢复至 100%。'],
+]) check('2.43.1 动态文案 ' + src, translateString(src), expected);
+
+// 显示语言列表按原生名称展示。记忆设置在搜索结果及悬停提示中也要译出。
+{
+  const make = (text, attrs) => mockEl('span', [mockText(text)], attrs);
+  const value = make('English', { id: 'dropdown-value-1' });
+  const native = mockEl('option', [mockText('English')], { value: 'en' });
+  const trigger = mockEl('button', [value], { 'aria-controls': 'languages' });
+  const section = mockEl('div', [trigger, mockEl('select', [native])], { id: 'appearance-language' });
+  const popup = make('English');
+  const option = mockEl('div', [popup], { role: 'option' });
+  const list = mockEl('div', [option], { id: 'languages', role: 'listbox' });
+  for (const el of [value, native]) el.closest = s => s === '#appearance-language' ? section : null;
+  popup.closest = s => s === '[role="option"]' ? option : null;
+  popup.ownerDocument = {
+    querySelector: s => s === '#appearance-language button[aria-controls]' ? trigger : null,
+    getElementById: id => id === 'languages' ? list : null,
+  };
+  const ordinary = make('English');
+  translateNode(mockEl('div', [section, list, ordinary]));
+  check('仅保留语言选项自称', [value, native, popup, ordinary].map(e => e.textContent), ['English', 'English', 'English', '英语']);
+  const title = make('Memory', { title: 'Memory' });
+  const path = make('General › Memory', { title: 'General › Memory' });
+  translateNode(mockEl('ul', [mockEl('li', [title, path], { role: 'option' })], { 'data-testid': 'settings-search-results' }));
+  check('记忆设置的搜索结果及路径', [title, path].map(e => [e.textContent, e.getAttribute('title')]),
+    [['记忆', '记忆'], ['通用 › 记忆', '通用 › 记忆']]);
+  check('普通 Memory 名称不变', translateString('Memory'), 'Memory');
+}
+
+// 名称来自用户文件或外部服务，不能把同一行的操作按钮也跳过。
+{
+  for (const state of ['ready', 'retry', 'error']) {
+    const label = mockEl('span', [mockText('Settings')], {}, ['truncate', 'text-xs', 'font-medium', 'text-foreground']);
+    const box = mockEl('span', [label]);
+    const content = state === 'ready' ? box : state === 'retry'
+      ? mockEl('button', [box], { 'data-testid': 'chat-composer-attachment-retry' }) : mockEl('span', [box], { role: 'img' });
+    const card = mockEl('div', [content], { 'data-testid': 'chat-composer-attachment', 'data-attachment-kind': 'file' });
+    translateNode(card);
+    check('附件名 ' + state, label.textContent, 'Settings');
+  }
+  const credential = mockEl('span', [mockText('Projects')], {}, ['font-medium', 'text-foreground']);
+  const action = mockEl('button', [mockText('Delete')]);
+  translateNode(mockEl('span', [credential, mockEl('span', [], { 'data-testid': 'credential-auth-pill' }), action]));
+  check('凭据名称和相邻操作', [credential.textContent, action.textContent], ['Projects', '删除']);
+  for (const [name, expected] of [['Search', 'Search'], ['Any resource', '任意资源'], ['Name unavailable', '名称不可用']]) {
+    const resource = mockEl('span', [mockText(name)], { 'data-testid': 'plugin-permission-name' });
+    translateNode(mockEl('div', [mockEl('div', [resource])], { 'data-testid': 'plugin-permission-row' }));
+    check('权限资源名称与系统兜底文案 ' + name, resource.textContent, expected);
+  }
+}
+
+// 设置侧栏的 System 是分组，主题选项才是跟随系统。用量中的 Plan 指订阅。
+{
+  for (const compact of [false, true]) {
+    const title = mockEl('h2', [mockText('System')]);
+    const nav = mockEl('button', [mockText('Environment')], { 'data-testid': 'settings-nav-item-Environment' });
+    const row = compact ? nav : mockEl('div', [mockEl('div', [nav], {}, ['group/nav-item'])]);
+    translateNode(mockEl('div', [mockEl('div', [title]), row], compact ? {} : { 'data-testid': 'settings-sidebar' }));
+    check('系统分组 ' + (compact ? '窄屏' : '侧栏'), title.textContent, '系统');
+  }
+  const plan = mockEl('h3', [mockText('Plan')]);
+  const usage = mockEl('div', [mockEl('div', [mockEl('div', [plan])])]);
+  const card = mockEl('div', [mockEl('div', [], { id: 'models-plan' })], {}, ['agy-card']);
+  translateNode(mockEl('div', [usage, mockEl('div', [card])]));
+  const path = mockEl('span', [mockText('Usage › Plan')], { title: 'Usage › Plan' });
+  translateNode(mockEl('ul', [mockEl('li', [path], { role: 'option' })], { 'data-testid': 'settings-search-results' }));
+  check('用量中的订阅标题和设置搜索路径', [plan.textContent, path.textContent, path.getAttribute('title')],
+    ['订阅方案', '用量 › 订阅方案', '用量 › 订阅方案']);
+  const steps = mockEl('h3', [mockText('Plan')]), theme = mockEl('button', [mockText('System')]);
+  translateNode(mockEl('div', [steps, theme]));
+  check('其他计划标题与主题选择器保持原义', [steps.textContent, theme.textContent], ['计划', '跟随系统']);
+}
+
+// 新建自动化标题栏的 cursor-text 只表示点击后聚焦，输入值与普通编辑区域仍需保护。
+{
+  const input = mockEl('input', [], { 'data-testid': 'new-sidecar-name', 'aria-label': 'Name', placeholder: 'Untitled', value: 'Settings' });
+  const badge = mockEl('span', [mockEl('span'), mockText('Required')], { 'data-testid': 'new-sidecar-title-required' });
+  const label = mockEl('label', [input, mockEl('span', [badge], { 'aria-hidden': 'true' })], {}, ['cursor-text']);
+  translateNode(mockEl('div', [label], { 'data-testid': 'new-sidecar-modal' }));
+  check('标题栏仅翻译名称、占位符和必填标记',
+    [input.getAttribute('aria-label'), input.getAttribute('placeholder'), badge.textContent, input.getAttribute('value')],
+    ['名称', '未命名', '必填', 'Settings']);
+  const plain = mockEl('label', [mockText('Required')], {}, ['cursor-text']);
+  translateNode(plain);
+  check('普通可编辑区域仍受保护', plain.textContent, 'Required');
+  const heading = mockEl('span', [mockEl('svg'), mockText('Scheduled')]);
+  const editor = mockEl('div', [], { 'data-testid': 'automation-schedule-editor' });
+  translateNode(mockEl('div', [mockEl('div', [heading]), mockEl('div', [editor])]));
+  check('触发方式与执行状态分开', [heading.textContent, translateString('Scheduled')], ['定时运行', '已计划']);
+}
+
 console.log(`\n=== Ticket-76 测试结果: ${passed}/${total} 断言通过 ===`);
 if (passed !== total) {
   process.exit(1);

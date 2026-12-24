@@ -10125,6 +10125,49 @@ if (!isRemoteWindow) {
 
   // 4. 动态正则规则按首词/特征索引分桶（保留严格声明顺序优先级，未命中英文文本 O(1) 跳过无关规则）
   const DYNAMIC_RULES = [
+    // 前端自行拼接的状态栏计数。只接受固定模板，避免消费用户提供的任务标题。
+    [["waiting", "__digit__"], (trimmed, text) => {
+      const waiting = /^Waiting for (?:(\d+) timers?|(?:(\d+ ?(?:s|m|h|d|seconds?|minutes?|hours?|days?)) )?timer)(?:, (.+))?$/.exec(trimmed);
+      const rest = waiting ? waiting[3] || '' : trimmed;
+      const running = /^(\d+)\s+(subagents\/tasks|subagents?|tasks?)\s+running(?:, (\d+) blocked)?$/.exec(rest);
+      const blocked = /^(\d+) subagents? blocked$/.exec(rest) || (waiting && /^(\d+) blocked$/.exec(rest));
+      if (rest && !running && !blocked) return;
+      const parts = [];
+      if (waiting) {
+        const prefix = waiting[1] ? ' ' + waiting[1] + ' 个' : waiting[2] ? ' ' + formatDurationCn(waiting[2]) : '';
+        parts.push('正在等待' + prefix + '定时器');
+      }
+      if (running) {
+        const [, count, kind] = running;
+        parts.push(kind === 'subagents/tasks' ? '共 ' + count + ' 个子智能体和任务正在运行'
+          : count + ' 个' + (kind.startsWith('task') ? '任务' : '子智能体') + '正在运行');
+      }
+      const paused = blocked?.[1] || running?.[3];
+      if (paused) parts.push(paused + ' 个子智能体受阻');
+      const fixed = parts.join('，');
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }],
+    [["view", "reset", "__digit__"], (trimmed, text) => {
+      let m, fixed;
+      if ((m = /^(?:(\d+) Help · )?(\d+) Side Questions?$/.exec(trimmed))) {
+        fixed = (m[1] ? m[1] + ' 项帮助 · ' : '') + m[2] + ' 个侧边提问';
+      } else if ((m = /^View (?:(\d+) help(?: items)? and )?(\d+) side questions?$/.exec(trimmed))) {
+        fixed = '查看 ' + (m[1] ? m[1] + ' 项帮助和 ' : '') + m[2] + ' 个侧边提问';
+      } else if ((m = /^View (\d+) help(?: items)?$/.exec(trimmed))) {
+        fixed = '查看 ' + m[1] + ' 项帮助';
+      } else if ((m = /^(\d+) Help$/.exec(trimmed))) {
+        fixed = m[1] + ' 项帮助';
+      } else if ((m = /^Reset (\d+) overrides?$/.exec(trimmed))) {
+        fixed = '重置 ' + m[1] + ' 个覆盖项';
+      } else if ((m = /^(\d+) tools? · sign in for more$/.exec(trimmed))) {
+        fixed = m[1] + ' 个工具 · 登录以使用更多工具';
+      } else if ((m = /^(\d+) chunks$/.exec(trimmed))) {
+        fixed = m[1] + ' 个内容片段';
+      } else return;
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
+    }],
     [["no"], (trimmed, text) => {
       if (trimmed.startsWith('No settings match ')) {
             const raw = trimmed.slice('No settings match '.length);
@@ -14777,14 +14820,6 @@ if (!isRemoteWindow) {
             return replaceTrimmed(text, trimmed, fixed);
           }
     }],
-    [["__digit__"], (trimmed, text) => {
-      let _rx;
-      if ((_rx = /^(\d+)\s+tasks?\s+running$/.exec(trimmed))) {
-            const fixed = ((_m, n) => n + ' 个任务正在运行').apply(null, _rx);
-            cacheSet(trimmed, fixed);
-            return replaceTrimmed(text, trimmed, fixed);
-          }
-    }],
     [["configure"], (trimmed, text) => {
       if (
             /^Configure\s+([^.!?\r\n]{1,60})$/.test(trimmed) &&
@@ -15280,6 +15315,16 @@ if (!isRemoteWindow) {
             cacheSet(trimmed, fixed);
             return replaceTrimmed(text, trimmed, fixed);
           }
+    }],
+    // 官方中文提示保留了服务端提供的英文周期，复用上面的 Gemini 限额格式。
+    [["__other__"], (trimmed, text) => {
+      const m = /^(已兑换 [^！\r\n]{1,80}！)(Gemini (?:[0-9a-z,+ -]{1,80} )?limits?) 已恢复至 100%。$/.exec(trimmed);
+      if (!m) return;
+      const label = translateString(m[2]);
+      if (!label.endsWith('限额')) return;
+      const fixed = m[1] + label + '已恢复至 100%。';
+      cacheSet(trimmed, fixed);
+      return replaceTrimmed(text, trimmed, fixed);
     }],
     [["redeemed"], (trimmed, text) => {
       let _rx;
@@ -17608,11 +17653,6 @@ if (!isRemoteWindow) {
     }],
     [["waiting", "__other__"], (trimmed, text) => {
       let _rx;
-      if ((_rx = /^Waiting for (\d+) timers?$/.exec(trimmed))) {
-        const fixed = '正在等待 ' + _rx[1] + ' 个定时器';
-        cacheSet(trimmed, fixed);
-        return replaceTrimmed(text, trimmed, fixed);
-      }
       if ((_rx = /^(Waiting on|正在等待) ([^\r\n]{1,512})$/.exec(trimmed))) {
         const blockers = formatQueueBlockers(_rx[2]);
         if (!blockers && (_rx[1] !== 'Waiting on' || _rx[2].length > 120)) return;
@@ -20895,6 +20935,24 @@ if (!isRemoteWindow) {
     const tag = preTag !== undefined ? preTag : (cur.tagName || '').toUpperCase();
     const tid = preTid !== undefined ? preTid : (cur.getAttribute ? (cur.getAttribute('data-testid') || '') : '');
 
+    // 只保护名称，不跳过同一行的操作、权限范围或上传状态。
+    if (tag === 'SPAN' && tid === 'plugin-permission-name' &&
+        cur.parentElement?.parentElement?.getAttribute?.('data-testid') === 'plugin-permission-row') {
+      const label = readDirectSingleText(cur);
+      if (label && label !== 'Any resource' && label !== 'Name unavailable') return true;
+    }
+    if (tag === 'SPAN' && !tid && cur.classList?.contains('font-medium') &&
+        cur.classList.contains('text-foreground')) {
+      if (cur.nextElementSibling?.getAttribute?.('data-testid') === 'credential-auth-pill') return true;
+      if (cur.classList.contains('truncate') && cur.classList.contains('text-xs')) {
+        const wrapper = cur.parentElement?.parentElement;
+        const card = wrapper?.getAttribute?.('data-testid') === 'chat-composer-attachment-retry' ||
+          wrapper?.getAttribute?.('role') === 'img' ? wrapper.parentElement : wrapper;
+        if (card?.getAttribute?.('data-testid') === 'chat-composer-attachment' &&
+            card.getAttribute('data-attachment-kind') === 'file') return true;
+      }
+    }
+
     // 2.43：保护 MCP 上下文正文/浮层标题、自定义市场元数据与切换器、全屏设置项目/工作区面包屑、产物评论标题、命令目标环境名及行内音视频文件名。
     if (!tid && (tag === 'DIV' || tag === 'SPAN') && cur.classList) {
       const cls = cur.classList;
@@ -21296,7 +21354,11 @@ if (!isRemoteWindow) {
       cur.classList.contains('mjx-container') ||
       cur.classList.contains('group/user-input-step') ||
       cur.classList.contains('user-message') ||
-      cur.classList.contains('cursor-text') ||
+      // 新建自动化的标签用 cursor-text 表示点击聚焦。输入值仍由 INPUT 分支保护。
+      (cur.classList.contains('cursor-text') && !(curTag === 'LABEL' &&
+        cur.firstElementChild?.tagName === 'INPUT' &&
+        cur.firstElementChild.getAttribute('data-testid') === 'new-sidecar-name' &&
+        hasAncestorTestIdWithin(cur, id => id === 'new-sidecar-modal', 6))) ||
       cur.classList.contains('monaco-editor') ||
       cur.classList.contains('editor-instance') ||
       cur.classList.contains('input-area') ||
@@ -22739,6 +22801,7 @@ if (!isRemoteWindow) {
   function scopedButtonLabel(el, value) {
     if (el.tagName !== 'BUTTON') return null;
     const id = el.getAttribute('data-testid');
+    if (id === 'schedule-time' && value === 'Time') return '运行时间';
     if (id === 'marketplace-switcher' && value.startsWith('Marketplace: ')) {
       return (dictionary['Marketplace'] || '扩展市场') + '：' + marketplaceName(value.slice('Marketplace: '.length));
     }
@@ -22799,9 +22862,87 @@ if (!isRemoteWindow) {
     return when ? (count ? count + ' · ' : '') + '上次同步：' + when + owner : null;
   }
 
+  // 设置搜索结果的可见标签和悬停标题共用同一组短词。
+  const USAGE_PLAN_TITLE = '订阅方案';
+  const SETTINGS_RESULT_LABELS = new Map([
+    ['Memory', '记忆'], ['General › Memory', '通用 › 记忆'], ['Usage › Plan', '用量 › ' + USAGE_PLAN_TITLE],
+  ]);
+  function settingsResultLabel(el, value) {
+    if (el.tagName === 'SPAN' && SETTINGS_RESULT_LABELS.has(value) &&
+        el.parentElement?.getAttribute?.('role') === 'option' &&
+        el.parentElement.parentElement?.getAttribute?.('data-testid') === 'settings-search-results') {
+      return SETTINGS_RESULT_LABELS.get(value);
+    }
+    return null;
+  }
+
+  // 计划编辑器的选中项在按钮内，选项列表在独立弹层内。只改标签，不改值、时区或 cron。
+  function scheduleControlText(el, value) {
+    if (value === 'Scheduled' && (el.getAttribute?.('data-testid') === 'new-sidecar-trigger-scheduled' ||
+        (el.tagName === 'SPAN' && el.parentElement?.nextElementSibling?.firstElementChild?.getAttribute?.('data-testid') === 'automation-schedule-editor'))) {
+      return '定时运行';
+    }
+    if ((value === 'Last' || value === 'Next') && el.tagName === 'SPAN') {
+      const id = el.nextElementSibling?.getAttribute?.('data-testid');
+      if (value === 'Last' && id === 'automation-last-run') return '上次';
+      if (value === 'Next' && id === 'automation-next-run') return '下次';
+    }
+    if ((value === 'at' || value === 'on' || value === 'on the') && el.tagName === 'SPAN' &&
+        el.classList?.contains('select-none') && el.classList.contains('text-muted-foreground') &&
+        hasAncestorTestIdWithin(el, id => id === 'automation-schedule-editor', 4)) {
+      return value === 'at' ? '时间' : '运行日';
+    }
+    if (/^[SMTWF]$/.test(value) && el.tagName === 'BUTTON' &&
+        el.parentElement?.getAttribute?.('data-slot') === 'toggle-group' &&
+        hasAncestorTestIdWithin(el, id => id === 'schedule-custom', 4)) {
+      // 无障碍标签可能先于文字被翻译。用星期全称区分两个 T 和两个 S。
+      const full = el.getAttribute('aria-label') || '';
+      const day = SCHEDULE_DAYS.get(full.toLowerCase() + 's') || full;
+      if (/^(?:周|星期)[一二三四五六日]$/.test(day)) return day.slice(-1);
+    }
+    if (!/^(?:week|month|hours|[1-9]\d?(?:st|nd|rd|th)|\d{1,2}(?::\d\d)?[ \u202f][AP]M)$/.test(value)) return null;
+    let cur = el;
+    for (let i = 0; cur && i < 3; i++, cur = cur.parentElement) {
+      const id = cur.getAttribute?.('data-testid');
+      if (!id) continue;
+      if (id === 'schedule-time' || id === 'schedule-time-option') return formatScheduleTime(value);
+      if (id === 'schedule-custom-unit' || id === 'schedule-custom-unit-option') {
+        return ({ week: '周', month: '月', hours: '小时' })[value] || null;
+      }
+      if (id === 'schedule-day-of-month' || id === 'schedule-day-of-month-option') {
+        const day = /^(1st|2nd|3rd|[4-9]th|1\dth|20th|21st|22nd|23rd|2[4-8]th)$/.exec(value);
+        return day ? value.slice(0, -2) + '日' : null;
+      }
+      break;
+    }
+    return null;
+  }
+
   // 仅处理有明确界面标识的短词和名称插值，避免将用户的应用名、工具名等再次查词。
   function translateScopedText(el, value) {
     if (!el) return null;
+    const scheduleLabel = scheduleControlText(el, value);
+    if (scheduleLabel !== null) return scheduleLabel;
+    // 语言选择器使用语言自称，弹层通过按钮的 aria-controls 关联。
+    if (value === 'English') {
+      if (el.closest?.('#appearance-language') &&
+          (el.tagName === 'OPTION' || el.getAttribute?.('id')?.startsWith('dropdown-value-'))) return value;
+      if (el.closest?.('[role="option"]')) {
+        const id = el.ownerDocument?.querySelector?.('#appearance-language button[aria-controls]')?.getAttribute('aria-controls');
+        if (id && el.ownerDocument.getElementById(id)?.contains(el)) return value;
+      }
+    }
+    const settingsResult = settingsResultLabel(el, value);
+    if (settingsResult !== null) return settingsResult;
+    // 桌面端按设置侧栏定位，窄屏下用紧邻标题容器的设置按钮定位。
+    if (value === 'System' && el.tagName === 'H2') {
+      if (hasAncestorTestIdWithin(el, id => id === 'settings-sidebar', 4) ||
+          isSettingsNavButton(el.parentElement?.nextElementSibling)) return '系统';
+    }
+    if (value === 'Plan' && el.tagName === 'H3') {
+      const body = el.parentElement?.parentElement?.parentElement?.nextElementSibling;
+      if (body?.firstElementChild?.firstElementChild?.getAttribute?.('id') === 'models-plan') return USAGE_PLAN_TITLE;
+    }
     // Memory 也可能是文件夹、项目或对话标题。仅处理设置区，保留输入框中的 /memory 草稿。
     if (value === 'Memory') {
       if (el.tagName === 'H3' && el.parentElement?.parentElement?.parentElement?.nextElementSibling?.getAttribute?.('id') === 'memory') {
@@ -22812,7 +22953,8 @@ if (!isRemoteWindow) {
     if (value === 'Revert' || value === 'Enabled') {
       const id = value === 'Revert' ? 'auto-locale-butter-bar-revert' : 'chat-automation-card-enabled';
       if (el.getAttribute?.('data-testid') === id || hasAncestorTestIdWithin(el, t => t === id, 3)) {
-        return value === 'Revert' ? '还原' : '已启用';
+        // 自动语言提示中的 Revert 打开外观设置，并不会直接恢复语言。
+        return value === 'Revert' ? '更改语言' : '已启用';
       }
     }
     if (el.classList?.contains('compact-tooltip') && el.getAttribute?.('role') === 'tooltip') {
@@ -23559,6 +23701,12 @@ if (!isRemoteWindow) {
     }
     if (attrName === 'aria-label') {
       const testId = el.getAttribute('data-testid');
+      if (original === 'Days' && el.getAttribute('data-slot') === 'toggle-group' &&
+          hasAncestorTestIdWithin(el, id => id === 'schedule-custom', 4)) {
+        el.setAttribute(attrName, '选择运行日');
+        rememberAttrState(el, attrName, '选择运行日');
+        return;
+      }
       if (el.tagName === 'VIDEO' && hasAncestorTestIdWithin(el, t => t === 'inline-video-player', 3) &&
           original !== 'Generated media' && original !== '生成的媒体') {
         rememberAttrState(el, attrName, original);
@@ -23633,7 +23781,8 @@ if (!isRemoteWindow) {
     }
     const scoped = attrName === 'aria-label' ? scopedButtonLabel(el, original)
       : attrName === 'title' && isFinalAppButton(el) ? translateScopedText(el, original) : null;
-    let translated = scoped ?? translateString(original);
+    const settingsTitle = attrName === 'title' ? settingsResultLabel(el, original) : null;
+    let translated = scoped ?? settingsTitle ?? translateString(original);
     if (translated === original && attrName === 'aria-label') {
       translated = translateAriaActionLabel(original);
     }
