@@ -123,3 +123,28 @@ test('applyTranslations preserves contextMenuTranslationMap when patching fresh 
     '后置 replaceInFile 应保留在最终落盘文件中'
   );
 });
+
+test('applyTranslations reports only missed batch targets when AGY_DIAG=1', t => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-diag-'));
+  const previous = process.env.AGY_DIAG;
+  t.after(() => {
+    if (previous === undefined) delete process.env.AGY_DIAG;
+    else process.env.AGY_DIAG = previous;
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  const dist = path.join(tmpRoot, 'dist');
+  fs.cpSync(path.join(ROOT, 'extracted', 'dist'), dist, { recursive: true });
+  const ipc = path.join(dist, 'ipcHandlers.js');
+  const messages = [];
+  t.mock.method(console, 'error', line => messages.push(line));
+  for (const flag of ['0', '1']) {
+    process.env.AGY_DIAG = flag;
+    fs.writeFileSync(ipc, "const dialog = { title: 'Open workspace', };\n");
+    applyTranslations(tmpRoot);
+    assert.ok(fs.readFileSync(ipc, 'utf8').includes("title: '打开工作区',"));
+    if (flag === '0') assert.deepEqual(messages, []);
+  }
+  assert.ok(messages.includes(`[DIAG-MISS] ipcHandlers.js :: "title: 'Select Download Folder',"`));
+  assert.ok(messages.every(line => !line.includes('Open workspace') && !line.includes(tmpRoot)));
+});

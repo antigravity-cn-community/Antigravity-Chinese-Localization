@@ -572,6 +572,10 @@ function createBatchFilePatcher() {
     } else {
       state.missingCount++;
       missedCount++;
+      if (process.env.AGY_DIAG === '1') {
+        const preview = JSON.stringify(String(target).slice(0, 140));
+        console.error(`[DIAG-MISS] ${state.baseName} :: ${preview}`);
+      }
     }
     return result.applied;
   }
