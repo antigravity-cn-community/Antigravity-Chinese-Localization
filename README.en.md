@@ -14,15 +14,15 @@ Deep Localization & High-Performance Chinese Patch for Google Antigravity
 [![license](https://img.shields.io/github/license/antigravity-cn-community/Antigravity-Chinese-Localization)](LICENSE)
 
 > [!IMPORTANT]
-> ### Mission Accomplished & Archive Notice (Archiving on December 31, 2026)
+> ### Mission Accomplished · Officially Archived (December 31, 2026)
 >
 > **Google Antigravity officially rolled out native localization across 30 languages (including Simplified and Traditional Chinese) on December 25, 2026!** Update Antigravity to the latest official release and switch directly under **Settings -> Appearance -> Language** — third-party localization patches are no longer needed.
 >
-> From **May 25, 2026** to **December 25, 2026** — exactly **7 months** — this community project reached **8,150+ Stars**, shipped **47 official releases**, surpassed **550K+ downloads**, and was graciously acknowledged by the Google Antigravity team on [X](https://x.com/eliza_huang/status/2136346966179401944) and directly in [#203](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/203#issuecomment-8052254820) / [#205](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/205#issuecomment-8052244226).
+> From **May 25, 2026** to **December 31, 2026** — **220 days** in total — this community project reached **8,100+ Stars** (peaking at 8,157), shipped **47 official releases**, surpassed **576K+ downloads**, and was graciously acknowledged by the Google Antigravity team on [X](https://x.com/eliza_huang/status/2136346966179401944) and directly in [#203](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/203#issuecomment-8052254820) / [#205](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/205#issuecomment-8052244226).
 >
 > *"Perhaps the best possible ending for a localization project is the day nobody needs it anymore."*
 >
-> By joint agreement of the maintainers, feature updates have concluded and this repository will be officially **archived (read-only)** on **December 31, 2026** as a permanent community memorial. Until then, feel free to leave a graduation note in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209)!
+> By joint agreement of the maintainers, feature updates have concluded and this repository was officially **archived (read-only)** on **December 31, 2026** as a permanent community memorial. You can revisit the 60 graduation messages left by community members anytime in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209)!
 
 ## Migrating to Official Native Chinese (Uninstalling the Patch)
 
@@ -276,7 +276,7 @@ For complete architectural details on binary trade-offs, history pruning, and dy
 
 ## 8,000+ Stars Graduation Milestone & Growth History
 
-> **December 23, 2026 at 21:16 CST**: This project officially crossed **8,000 Stars**, and two days later on **Christmas Day (December 25, 2026)** gracefully graduated with **`8,157` Stars / `551K+` cumulative downloads / 47 releases** as Google Antigravity rolled out native support for 30 UI languages! After launching on May 25, 2026 and transitioning to **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)** at 1,000 Stars on Nov 16, the community crossed 2K (8.67 days), 3K (46.5 hours), 4K (3.88 days), 5K (5.97 days), 6K (3.78 days), 7K (5.49 days), and reached 8,000 Stars in **7.20 days (172.9 hours)**. Huge thanks to every contributor and stargazer — feel free to sign our graduation guestbook in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209) or join [GitHub Discussions](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/discussions) before archival on December 31, 2026.
+> **December 23, 2026 at 21:16 CST**: This project officially crossed **8,000 Stars**, and two days later on **Christmas Day (December 25, 2026)** gracefully graduated with **`8,157` Stars / `551K+` cumulative downloads / 47 releases** as Google Antigravity rolled out native support for 30 UI languages! After launching on May 25, 2026 and transitioning to **[`antigravity-cn-community`](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization)** at 1,000 Stars on Nov 16, the community crossed 2K (8.67 days), 3K (46.5 hours), 4K (3.88 days), 5K (5.97 days), 6K (3.78 days), 7K (5.49 days), and reached 8,000 Stars in **7.20 days (172.9 hours)**. Huge thanks to every contributor and stargazer — you can revisit our graduation guestbook in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209) and [GitHub Discussions](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/discussions) anytime.
 
 ![Antigravity-Chinese-Localization 8,000+ Stars Graduation Milestone Growth Curve](docs/star_history_light.png)
 
@@ -333,7 +333,7 @@ Thank you to every community member who reported issues, shared screenshots, and
 - Thank you to the **Google Antigravity team** for listening to community feedback, rapidly shipping the `v2.43.1` cold-start language-menu fix, rolling out 30 native UI languages for the holidays, and publicly recognizing the Chinese open-source community.
 - Thank you to fellow Chinese open-source community projects, everyone who helped test and troubleshoot in Issues and Discussions, and all **8,150+ stargazers** who accompanied this journey!
 
-- **Repository Status**: This repository will be officially **archived (read-only)** on **December 31, 2026** and is no longer accepting new localization PRs. Before archiving, feel free to sign our graduation guestbook in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209)!
+- **Repository Status**: This repository was officially **archived (read-only)** on **December 31, 2026** and is no longer accepting new localization PRs. You can revisit our graduation guestbook in [#209](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization/issues/209) anytime!
 
 ---
 
